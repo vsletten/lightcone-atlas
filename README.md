@@ -1,0 +1,96 @@
+# LIGHTCONE // 4-D Observable Universe & Deep-Time Cosmos Atlas
+
+An interactive, 100% client-side **4-D map of the observable universe** powered by Three.js WebGL2 custom GLSL shaders, exact numerical FLRW ΛCDM relativistic cosmology, and **49,677 real empirical celestial objects** plus the **ESA Planck PR3 (2018) Cosmic Microwave Background** — zero API keys and zero backend servers required.
+
+Because light travels at a finite speed $c$, moving outward from Earth through space is moving backward through cosmic time along humanity's **past light cone** — spanning **16 orders of magnitude** from the Moon (1.3 light-seconds) and Voyager 1 (23 light-hours) through the Milky Way, Laniakea, the 3D Cosmic Web, Cosmic Noon quasars, and JWST Cosmic Dawn galaxies (`MoM-z14` at $z = 14.44$, `JADES-GS-z14-0` at $z = 14.32$) all the way to the Surface of Last Scattering ($z = 1089.8$, $45.7\text{ Gly}$ comoving radius).
+
+---
+
+## Features
+
+### 1. Four GPU-Morphed 4-D Cosmic Projections (`V` or Top Bar)
+All 49,677 real celestial objects morph smoothly on the GPU between four distinct physical views:
+
+- **`3D LOG` (Logarithmic 4-D Cosmic Hypersphere):** Continuous invertible logarithmic radial mapping across 16 orders of magnitude (`10⁻⁵ ly` → `46.5 Gly`), centered on Earth, featuring the **Reid et al. (2019) VLBA Milky Way spiral arms & 27° bar**, nested lookback-time isochrone shells, a live sweeping **4-D Horizon Wavefront**, and the real **ESA Planck 2018 CMB ΔT map** rendered as a translucent glowing outer celestial boundary sphere (3 live palettes: Classic Planck Blue-Gold, Theme Phosphor, Thermal ΔT).
+- **`4D CONE` (True 2+1D Relativistic Past Lightcone):** Unfolds the observable universe along **Cosmic Time** (vertical axis: `NOW` at the apex down to the `Big Bang` at the base). Toggle live between two General Relativity metrics right on stage:
+  - **`COMOVING 45° CONE`:** Comoving spatial distance vs. cosmic time — light rays trace a classic 45° Minkowski cone flaring to the 45.7 Gly CMB rim.
+  - **`PROPER TEARDROP (GR)`:** True physical distance *at the moment photons were emitted* ($d_A(z) = d_C(z)/(1+z)$) — watch all 49,677 galaxies and quasars deform live into General Relativity's famous **closed cosmological teardrop**, peaking at its widest belly at $z \approx 1.6$ (right where the **Hubble Sphere** $v_{\text{rec}} = c$ crosses our past light cone!) before curving back inward toward the Big Bang singularity (CMB emitted at only `42 Mly`!).
+- **`WEB 3D` (True-Scale Linear Comoving Mpc Cosmic Web):** Unwarped linear Cartesian megaparsecs displaying the actual 3D filaments, clusters, superclusters, and voids of the Local Universe (Virgo, Great Attractor, Norma, Coma, Perseus-Pisces, Shapley, CfA2 Great Wall, Sloan Great Wall, Local Void, Boötes Void).
+- **`SKY 2D` (All-Sky Equal-Area Mollweide Projection):** Full-sky astronomical Mollweide map with real Planck 2018 CMB background, Galactic/Equatorial/Supergalactic graticules, and real-time lookback-time slicing.
+
+### 2. Synchronized 4-D Time & Horizon Scrubber + Powers-of-Ten Cinema (`Space`)
+- Drag across the non-linear **4-D Cosmic Time & Horizon Scrubber** (plotted over the **Madau & Dickinson 2014 Cosmic Star Formation Rate** curve and Earth/Cosmic history milestones) to sweep a luminous photon wavefront outward from `NOW` to `13.79 Gyr (CMB)`.
+- Switch **4-D Time Slice Modes** live on the GPU:
+  - **`FULL`** — Entire 13.8 Gyr observable universe with glowing wavefront highlight
+  - **`CONE ≤t`** — Cumulative lightcone revealing space outward only to your scrubbed lookback horizon
+  - **`SHELL ≈t`** — Epoch onion-shell isolating a narrow cosmic time slice layer by layer
+- Press **`Space`** for **4-D Powers-of-Ten Cinema** sweeping continuously from Earth outward through the Milky Way, Laniakea, Cosmic Web, Cosmic Noon, Reionization, and Cosmic Dawn to the CMB.
+- Toggle color encoding on the GPU between **`SPECTRAL`** (natural blackbody & astrophysical colors), **`REDSHIFT z`** (cosmological stretch gradient), and **`EPOCH`** (8 contiguous cosmic eras).
+
+### 3. Slide-In Spectra, FLRW Relativity Sandbox & Multi-Wavelength Sky Lab (`S`)
+- **Cosmological Redshift Spectrum Simulator:** Scrub redshift $z \in [0, 1090]$ (or click `SYNC TARGET`) and watch real atomic spectral lines (`Lyα 121.6nm`, `C IV`, `Mg II`, `[O II]`, `Hβ`, `[O III]`, `Hα`, `Paα`) stretch across the visible rainbow into **HST**, **JWST NIRCam**, and **JWST MIRI** passbands — alongside live cosmic scale-factor cubes ($a = 1/(1+z)$), superluminal recession velocity ($v/c$), and ambient CMB blackbody temperature $T(z) = 2.7255(1+z)\text{ K}$.
+- **Live Multi-Wavelength Real Sky Survey Cutouts:** Streams real astronomical sky cutouts centered on any locked object's exact `(RA, Dec)` via **CDS Aladin HiPS2FITS** (`DSS2 Optical`, `2MASS NIR`, `AllWISE IR`, `Planck CMB`, selectable `5'`–`4°` FOV).
+- **Interactive FLRW Universe Sandbox:** Switch live between **Planck 2018 ΛCDM**, **SH0ES Hubble Tension ($H_0=73$)**, **Einstein–de Sitter ($\Omega_\Lambda=0$)**, and **Milne Empty** — or drag $H_0$, $\Omega_m$, and $\Omega_\Lambda$ sliders directly to watch the age of the universe, particle/event horizons, Hubble chart, $a(t)$ expansion curve, and 4-D Teardrop geometry update in real time!
+
+### 4. Celestial Target Dossiers, 4-D Spacetime Minimap & Diagnostic Charts
+- Click any object in the 3D/2D viewport or search across all 49,677 objects to open its **Celestial Dossier** featuring an animated **4-D Lightcone Radar** (showing the photon's live path from emission to Earth), **"When This Light Departed"** Earth-history synchronicity, 6 relativistic FLRW telemetry readouts, and direct deep-links to **CDS SIMBAD / NASA NED / ESA Webb / LIGO GWOSC**.
+- **4 Switchable Cosmological Charts:** `HUBBLE` (highlighting the Angular-Diameter turnaround peak at $z \approx 1.6$), `SFR` (Madau-Dickinson Cosmic Noon + Planck Reionization H I fog), `a(t)` (past & future FLRW scale factor), and `CENSUS` (live 15-decade logarithmic catalog histogram).
+- **Observatory HUD:** Sliding & resizable sidebars, collapsible panels, vertical/horizontal splitters, 4 astrophysical themes (**Cosmos**, **JWST Gold**, **Emerald**, **Redshift**), optional redshift-shifted Web Audio SFX (`M`), CRT scanlines, URL state sync, and interactive CLI (`LIGHTCONE://CMD >`).
+
+---
+
+## Real Empirical Astronomical Datasets
+
+All empirical archives are committed under `public/data/` (**2.34 MB total**) and built by reproducible Python pipelines in `scripts/`:
+
+| Dataset | Verified Count | Archive Size | Primary Authoritative Sources |
+|---|---:|---:|---|
+| **Bright, Nearby & Galactic Stars** | **11,850** (512 named) | `stars.json` (506 KB) | **HYG v4.1** (Hipparcos `I/239` + Gaia DR3 + Gliese + IAU Star Names) + **ALS II OB Supergiants** (`J/MNRAS/504/2968`) + **Milky Way Classical Cepheids** (Skowron+2019 *Science*, `J/other/Sci/365.478`) |
+| **Milky Way DSOs & Globulars** | **2,342** | `dso.json` (150 KB) | **Harris 2010 Globular Clusters** (`VII/202`) + **Hunt & Reffert 2023 Gaia DR3 Open Clusters** (`J/A+A/673/A114`) + **Gaia EDR3 PNe** (`J/A+A/656/A51`) + **Galactic SNRs** (`J/ApJS/265/53`, `VII/284`) + **Reid+2019 VLBI HII** (`J/ApJ/885/131`) + **OpenNGC** |
+| **Confirmed Exoplanet Hosts** | **4,837 hosts** (6,445 planets; 405 HZ) | `exoplanets.json` (226 KB) | **NASA Exoplanet Archive TAP** (`pscomppars`, live empirical query) |
+| **3D Local Universe & Cosmic Web Galaxies** | **23,926** (1,486 named) | `galaxies.json` (922 KB) | **2MRS** (`J/ApJS/199/26`) + **Cosmicflows-4** (`J/ApJ/944/94`) + **SDSS DR12 Groups / Sloan Great Wall** (`J/A+A/602/A100`) + **2dFGRS** (`VII/250`) + **GLADE+** (`VII/291`) |
+| **High-Redshift Quasars** | **6,640** ($z = 0.15\text{–}7.64$) | `quasars.json` (208 KB) | **Milliquas v8** (Flesch 2023, VizieR `VII/294/catalog`, confirmed spectroscopic QSOs incl. SDSS DR16Q, DESI & 533 Reionization quasars at $z \ge 5.5$) |
+| **Cosmic Microwave Background** | **1024×512** Galactic ΔT | `cmb_planck_dt.png` (382 KB) | **ESA Planck Release 3 (PR3, 2018)** CMB Temperature Anisotropy Map (`CDS/P/PLANCK/R3/CMB`, `94.4 μK` RMS) |
+| **Curated Cosmic Landmarks & Multi-Messenger** | **82** | `src/data/anchors.js` | Peer-reviewed coordinates & redshifts from Solar System & Voyager 1/2 to Sgr A*, M87*, Great Attractor, Boötes Void, LIGO `GW150914`/`GW170817`, `GRB 221009A`, IceCube `TXS 0506+056`, `GN-z11`, `JADES-GS-z14-0`, `MoM-z14`, and CMB Cold Spot |
+
+---
+
+## Running Locally & Building
+
+```bash
+npm install
+npm run dev
+```
+
+Open **http://127.0.0.1:5177/**.
+
+Production build & preview (served at **http://127.0.0.1:4177/**, cleanly alongside `world-monitor` on `5173`/`4173` and `deep-time-atlas` on `5175`/`4175`):
+
+```bash
+npm run build
+npm run preview
+```
+
+### Rebuilding Datasets from Upstream Astronomical Archives
+
+All static datasets are already committed in `public/data/`. To rebuild and verify every archive from scratch using `uv`:
+
+```bash
+uv run --with requests --with numpy --with pillow --with astropy python3 scripts/build_all.py
+```
+
+---
+
+## Keyboard Shortcuts & CLI
+
+- `V` — Cycle 4-D Projection Mode (`3D LOG` → `4D CONE` → `WEB 3D` → `SKY 2D`)
+- `Space` — Play / Pause 4-D Powers-of-Ten Lightcone Cinema
+- `←` / `→` — Scrub backward / forward along the 4-D lookback-time axis
+- `S` — Toggle Slide-In **Spectra, FLRW Relativity Sandbox & Multi-Wavelength Sky Lab**
+- `1`–`0` — Toggle astrophysical layers (`1` Stars, `2` MW & DSO, `3` Exoplanets, `4` Galaxies, `5` Quasars, `6` JWST High-z, `7` Multi-Messenger, `8` Planck CMB, `9` 4-D Shells, `0` Labels)
+- `H` — Toggle Focus (Cosmos-Only) mode · `[` / `]` — Slide left / right sidebar · `R` — Reset view · `M` — Toggle SFX · `F` — Fullscreen · `/` — Focus CLI (`Tab` autocomplete, `↑`/`↓` history) · `Esc` — Close Spectra Lab
+- **CLI Examples (`LIGHTCONE://CMD >`):**
+  - `fly m87` · `fly jades` · `fly sgr` · `fly ton 618` · `fly voyager` · `fly gw170817` · `fly boot`
+  - `mode cone` · `metric proper` · `metric comoving` · `mode web` · `mode sky` · `mode log`
+  - `z 14.32` · `age 10.5` · `slice shell` · `slice cone` · `slice full` · `color redshift`
+  - `spectra` · `cosmo shoes` · `cosmo eds` · `cosmo planck2018` · `cinema` · `theme jwst` · `cmb`

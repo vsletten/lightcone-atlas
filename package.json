@@ -1,0 +1,22 @@
+{
+  "name": "lightcone-4d-universe-atlas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LIGHTCONE // 4-D Observable Universe & Deep-Time Cosmos Atlas",
+  "scripts": {
+    "dev": "vite --port 5177",
+    "build": "vite build",
+    "preview": "vite preview --port 4177"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "fsevents@2.3.3": true
+  }
+}

@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="cosmos">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LIGHTCONE // 4-D OBSERVABLE UNIVERSE &amp; DEEP-TIME COSMOS ATLAS</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body class="crt-enabled">
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <div class="command-shell" id="commandShell">
+    <!-- TOP TELEMETRY BAR -->
+    <header class="top-bar">
+      <div class="brand-cluster">
+        <div class="brand-emblem">
+          <svg viewBox="0 0 28 28" width="22" height="22" aria-hidden="true">
+            <!-- 4-D Past Lightcone + JWST Hex Mirror Emblem -->
+            <polygon points="14,3 24,23 4,23" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.85"/>
+            <ellipse cx="14" cy="23" rx="10" ry="2.6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+            <ellipse cx="14" cy="14" rx="5.6" ry="1.8" fill="none" stroke="currentColor" stroke-width="0.95" opacity="0.65"/>
+            <line x1="14" y1="3" x2="14" y2="25.5" stroke="currentColor" stroke-width="0.9" stroke-dasharray="2 2" opacity="0.7"/>
+            <circle cx="14" cy="3.5" r="2.2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">LIGHTCONE <span class="sep">//</span> 4-D UNIVERSE ATLAS</div>
+          <div class="brand-sub">HIPPARCOS <span class="dot-sep">•</span> 2MRS/SDSS <span class="dot-sep">•</span> QUASARS <span class="dot-sep">•</span> JWST <span class="dot-sep">•</span> PLANCK CMB</div>
+        </div>
+      </div>
+
+      <!-- ACTIVE COSMIC EPOCH / HORIZON BADGE -->
+      <div class="epoch-cluster" title="Current 4-D lookback epoch — click to cycle iconic cosmic scale &amp; time jumps">
+        <button class="epoch-btn" id="epochBadgeBtn">
+          <span class="epoch-mis" id="epochEraVal">OBSERVABLE HORIZON</span>
+          <span class="epoch-age" id="epochLookbackVal">13.80 Gyr</span>
+          <span class="epoch-bce" id="epochRedshiftVal">z = 1090 · CMB</span>
+        </button>
+      </div>
+
+      <!-- LIVE RELATIVISTIC FLRW TELEMETRY READOUTS -->
+      <div class="cosmo-readouts">
+        <div class="readout-item">
+          <span class="readout-lbl">COMOVING dC</span>
+          <span class="readout-val accent-sec" id="readoutComoving">45.7 Gly</span>
+        </div>
+        <div class="readout-item">
+          <span class="readout-lbl">RECESSION v/c</span>
+          <span class="readout-val accent-warn" id="readoutRecession">3.15 c</span>
+        </div>
+        <div class="readout-item">
+          <span class="readout-lbl">UNIVERSE AGE</span>
+          <span class="readout-val accent-ok" id="readoutUniAge">0.0004 Gyr</span>
+        </div>
+        <div class="readout-item">
+          <span class="readout-lbl">CMB TEMP T(z)</span>
+          <span class="readout-val accent-crit" id="readoutCmbTemp">2,973 K</span>
+        </div>
+      </div>
+
+      <!-- TOP CONTROLS -->
+      <div class="top-controls">
+        <div class="segmented-control" role="group" aria-label="4-D Projection Mode">
+          <button class="seg-btn active" id="btnModeLog" data-mode="log" title="16-order-of-magnitude 3D Logarithmic Cosmic Hypersphere [V]">3D LOG</button>
+          <button class="seg-btn" id="btnModeCone" data-mode="cone" title="True 2+1D Relativistic Past Lightcone (Comoving 45° Cone &amp; Proper Teardrop)">4D CONE</button>
+          <button class="seg-btn" id="btnModeWeb" data-mode="web" title="Unwarped Linear Comoving Megaparsec Cosmic Web">WEB 3D</button>
+          <button class="seg-btn" id="btnModeSky" data-mode="sky" title="Full-Sky 2D Equal-Area Astronomical Mollweide Projection">SKY 2D</button>
+        </div>
+
+        <button class="hud-btn lab-top-btn" id="btnOpenLab" title="Open Slide-In Spectra, FLRW Relativity Sandbox &amp; Sky Survey Lab [S]">SPECTRA LAB</button>
+
+        <div class="segmented-control panel-controls" role="group" aria-label="Sidebar layout">
+          <button class="seg-btn active" id="btnToggleLeft" title="Slide left sidebar in/out ([)" aria-pressed="true">◧</button>
+          <button class="seg-btn" id="btnCosmosOnly" title="Toggle cosmos-only focus mode [H]" aria-pressed="false">FOCUS</button>
+          <button class="seg-btn active" id="btnToggleRight" title="Slide right sidebar in/out (])" aria-pressed="true">◨</button>
+        </div>
+
+        <div class="theme-dots" role="group" aria-label="HUD color theme">
+          <button class="theme-dot active" data-theme="cosmos" title="Observatory Cyan &amp; Planck Gold"></button>
+          <button class="theme-dot" data-theme="jwst" title="JWST Infrared Gold"></button>
+          <button class="theme-dot" data-theme="emerald" title="Radio Observatory Emerald"></button>
+          <button class="theme-dot" data-theme="redshift" title="Lyman-Break Redshift Crimson"></button>
+        </div>
+
+        <button class="hud-btn icon-btn" id="btnAudio" title="Toggle cosmological Web Audio SFX [M]" aria-pressed="false">SFX OFF</button>
+        <button class="hud-btn icon-btn active" id="btnCrt" title="Toggle CRT scanlines" aria-pressed="true">CRT</button>
+        <button class="hud-btn icon-btn" id="btnFullscreen" title="Fullscreen [F]">⛶</button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE GRID -->
+    <main class="ops-grid" id="opsGrid">
+      <!-- LEFT SIDEBAR: COSMIC CATALOG, SCALE/EPOCH JUMPS, RELATIVISTIC METERS -->
+      <aside class="side-col left-col" id="leftCol">
+        <div class="side-col-inner" data-col="left">
+          <!-- COSMIC LANDMARKS & EMPIRICAL SEARCH -->
+          <section class="hud-panel panel-ops" data-panel-id="catalog" data-default-weight="46">
+            <div class="panel-header">
+              <span class="panel-title"><i class="led led-accent"></i>COSMIC LANDMARKS &amp; CATALOG</span>
+              <div class="panel-header-right">
+                <span class="panel-meta" id="catalogCountMeta">LOADING...</span>
+                <button class="panel-collapse-btn" title="Collapse/expand panel" aria-expanded="true">▾</button>
+              </div>
+            </div>
+            <div class="ops-toolbar">
+              <div class="panel-filter-row" id="catFilterRow">
+                <button class="micro-tab active" data-filter="ALL">ALL</button>
+                <button class="micro-tab" data-filter="LOCAL">LOCAL</button>
+                <button class="micro-tab" data-filter="GALAXY">GAL</button>
+                <button class="micro-tab" data-filter="WEB">WEB</button>
+                <button class="micro-tab" data-filter="QUASAR">QSO</button>
+                <button class="micro-tab" data-filter="JWST">JWST</button>
+                <button class="micro-tab" data-filter="MULTIMESSENGER">GW</button>
+              </div>
+              <div class="ops-search-wrap">
+                <input type="text" id="catSearchInput" class="ops-search-input" placeholder="Search M87, JADES, Sgr A*, Sirius, TON 618, GW170817..." spellcheck="false" aria-label="Search cosmic objects" />
+                <button type="button" id="catSearchClear" class="ops-search-clear hidden" title="Clear search">×</button>
+              </div>
+            </div>
+            <div class="ops-list scroll-thin" id="catalogList"></div>
+          </section>
+
+          <div class="panel-splitter" role="separator" aria-orientation="horizontal" title="Drag to resize • Double-click to reset"></div>
+
+          <!-- 12 SCALE & COSMIC EPOCH JUMP BOOKMARKS -->
+          <section class="hud-panel panel-epochs" data-panel-id="bookmarks" data-default-weight="32">
+            <div class="panel-header">
+              <span class="panel-title"><i class="led led-ok"></i>SCALE &amp; EPOCH JUMPS</span>
+              <div class="panel-header-right">
+                <span class="panel-meta" id="bookmarkCountMeta">12 SCALES</span>
+                <button class="panel-collapse-btn" title="Collapse/expand panel" aria-expanded="true">▾</button>
+              </div>
+            </div>
+            <div class="sat-list scroll-thin" id="bookmarkList"></div>
+          </section>
+
+          <div class="panel-splitter" role="separator" aria-orientation="horizontal" title="Drag to resize • Double-click to reset"></div>
+
+          <!-- LIVE FLRW HORIZON TELEMETRY METERS -->
+          <section class="hud-panel panel-sys" data-panel-id="metrics" data-default-weight="22">
+            <div class="panel-header">
+              <span class="panel-title"><i class="led led-accent"></i>FLRW HORIZON TELEMETRY</span>
+              <div class="panel-header-right">
+                <span class="panel-meta" id="cosmoModelMeta">PLANCK 2018</span>
+                <button class="panel-collapse-btn" title="Collapse/expand panel" aria-expanded="true">▾</button>
+              </div>
+            </div>
+            <div class="sys-metrics scroll-thin">
+              <div class="meter-row">
+                <span class="meter-label">SCALE FACTOR a</span>
+                <div class="meter-bar"><div class="meter-fill meter-ok" id="meterScaleA" style="width: 100%"></div></div>
+                <span class="meter-val" id="valScaleA">1.000</span>
+              </div>
+              <div class="meter-row">
+                <span class="meter-label">RECESSION v/c</span>
+                <div class="meter-bar"><div class="meter-fill meter-warn" id="meterRecession" style="width: 90%"></div></div>
+                <span class="meter-val" id="valRecession">3.15 c</span>
+              </div>
+              <div class="meter-row">
+                <span class="meter-label">CMB TEMP T(z)</span>
+                <div class="meter-bar"><div class="meter-fill meter-crit" id="meterTemp" style="width: 96%"></div></div>
+                <span class="meter-val" id="valTemp">2973 K</span>
+              </div>
+              <div class="meter-row">
+                <span class="meter-label">NEUTRAL H I</span>
+                <div class="meter-bar"><div class="meter-fill meter-sec" id="meterNeutralH" style="width: 100%"></div></div>
+                <span class="meter-val" id="valNeutralH">100%</span>
+              </div>
+              <div class="meter-row">
+                <span class="meter-label">EMPIRICAL LOAD</span>
+                <div class="meter-bar"><div class="meter-fill" id="meterCatalogs" style="width: 15%"></div></div>
+                <span class="meter-val" id="valCatalogs">SYNC..</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <div class="col-resizer" id="leftColResizer" data-side="left" role="separator" aria-orientation="vertical" title="Drag to resize left sidebar • Double-click to reset"></div>
+
+      <!-- CENTER STAGE: 4-D WEBGL2 + HIDPI CANVAS2D OBSERVABLE UNIVERSE -->
+      <section class="map-stage hud-panel" id="mapStage">
+        <canvas id="cosmosGlCanvas"></canvas>
+        <canvas id="cosmosHudCanvas"></canvas>
+
+        <!-- Sliding Sidebar Edge Dock Handles -->
+        <button class="dock-handle dock-left" id="dockLeftBtn" title="Slide left sidebar ([)" aria-label="Toggle left sidebar">‹</button>
+        <button class="dock-handle dock-right" id="dockRightBtn" title="Slide right sidebar (])" aria-label="Toggle right sidebar">›</button>
+
+        <!-- Top-Left Viewport Telemetry & Mode Metric Bar -->
+        <div class="map-hud-tl">
+          <div class="map-hud-title" id="mapProjectionLabel">PROJ: 3D LOG-COSMOS (16 DECADES) // GALACTIC (l, b)</div>
+          <div class="map-hud-sub" id="mapTelemetryLine">STREAMING EMPIRICAL STAR, GALAXY, QUASAR &amp; PLANCK CMB ARCHIVES...</div>
+          <!-- Contextual 4-D Lightcone Metric Switcher (Visible in 4D CONE mode!) -->
+          <div class="cone-metric-bar hidden" id="coneMetricBar" role="group" aria-label="Lightcone relativistic metric">
+            <span class="cone-metric-lbl">METRIC:</span>
+            <button class="cone-metric-btn active" data-metric="comoving" title="Comoving coordinates: light rays form a 45° Minkowski Cone; CMB at 45.7 Gly">COMOVING 45° CONE</button>
+            <button class="cone-metric-btn" data-metric="proper" title="Proper distance at emission d_A(z): General Relativity bends our past lightcone into a closed Teardrop!">PROPER TEARDROP (GR)</button>
+          </div>
+        </div>
+
+        <!-- Top-Right Quick Actions -->
+        <div class="map-hud-tr">
+          <button class="map-mini-btn" id="btnZoomIn" title="Zoom in">+</button>
+          <button class="map-mini-btn" id="btnZoomOut" title="Zoom out">−</button>
+          <button class="map-mini-btn" id="btnResetView" title="Reset camera view [R]">⌖</button>
+          <button class="map-mini-btn active" id="btnAutoRotate" title="Toggle gentle orbital drift">⟳</button>
+          <button class="map-mini-btn text-mini-btn" id="btnCoordFrame" title="Cycle Coordinate Frame: Galactic / Equatorial J2000 / Supergalactic">GAL</button>
+          <button class="map-mini-btn text-mini-btn" id="btnCmbPalette" title="Cycle Planck CMB Color Palette: Classic Blue-Gold / Phosphor / Thermal">CMB</button>
+        </div>
+
+        <!-- Hover Tooltip -->
+        <div class="map-tooltip hidden" id="mapTooltip"></div>
+
+        <!-- Bottom-Left Collapsible Empirical Layers & Color Mode Switchboard -->
+        <div class="map-hud-bl feed-switchboard" id="layerSwitchboard" role="group" aria-label="Toggle astrophysical datasets">
+          <div class="feed-bar-head">
+            <button class="feed-collapse-btn" id="btnToggleLayerTray" title="Collapse/expand data layers tray">
+              <span class="feed-head-title" id="layerTraySummary">DATA LAYERS [10/10]</span>
+              <span id="layerTrayChevron">▾</span>
+            </button>
+            <div class="feed-head-actions">
+              <span class="adna-mode-lbl">COLOR:</span>
+              <button class="feed-mini-act active" data-color-mode="natural" title="Natural blackbody &amp; astrophysical colors">SPECTRAL</button>
+              <button class="feed-mini-act" data-color-mode="redshift" title="Cosmological Doppler / Redshift z gradient (Blue -> Gold -> Crimson)">REDSHIFT z</button>
+              <button class="feed-mini-act" data-color-mode="epoch" title="Color objects by Cosmic Era">EPOCH</button>
+            </div>
+          </div>
+          <div class="feed-grid" id="layerGrid">
+            <button class="feed-chip active" data-layer="stars" title="Hipparcos / HYG Real Bright &amp; Nearby Stars [1]">
+              <i class="feed-led led-star"></i>STARS <b id="cntStars">..</b>
+            </button>
+            <button class="feed-chip active" data-layer="dso" title="Milky Way VLBA Spiral Arms, Harris Globulars, Open Clusters &amp; Nebulae [2]">
+              <i class="feed-led led-dso"></i>MW &amp; DSO <b id="cntDso">..</b>
+            </button>
+            <button class="feed-chip active" data-layer="exoplanets" title="NASA Exoplanet Archive Confirmed Host Systems (Green = Habitable Zone) [3]">
+              <i class="feed-led led-exo"></i>EXOPLANETS <b id="cntExo">..</b>
+            </button>
+            <button class="feed-chip active" data-layer="galaxies" title="2MRS + Cosmicflows + SDSS/2dF Real 3D Cosmic Web Galaxies [4]">
+              <i class="feed-led led-gal"></i>GALAXIES <b id="cntGal">..</b>
+            </button>
+            <button class="feed-chip active" data-layer="quasars" title="SDSS DR16Q / Milliquas High-Redshift Quasars (z = 0.15–7.6) [5]">
+              <i class="feed-led led-qso"></i>QUASARS <b id="cntQso">..</b>
+            </button>
+            <button class="feed-chip active" data-layer="jwst" title="JWST Spectroscopic Cosmic Dawn Galaxies (z = 6.2–14.44) [6]">
+              <i class="feed-led led-jwst"></i>JWST HIGH-z <b id="cntJwst">8</b>
+            </button>
+            <button class="feed-chip active" data-layer="multimessenger" title="LIGO/Virgo Gravitational-Wave Mergers, GRBs, FRBs &amp; IceCube Neutrinos [7]">
+              <i class="feed-led led-mm"></i>MULTI-MSG <b id="cntMm">6</b>
+            </button>
+            <button class="feed-chip active" data-layer="cmb" title="Real ESA Planck 2018 SMICA Cosmic Microwave Background Anisotropy Shell [8]">
+              <i class="feed-led led-cmb"></i>PLANCK CMB <b>z1090</b>
+            </button>
+            <button class="feed-chip active" data-layer="shells" title="Lookback-Time Isochrone Shells &amp; Sweeping 4-D Horizon Wavefront [9]">
+              <i class="feed-led led-shell"></i>4D SHELLS <b>16d</b>
+            </button>
+            <button class="feed-chip active" data-layer="labels" title="Cosmic Landmarks, Supercluster &amp; Horizon Callouts [0]">
+              <i class="feed-led led-lbl"></i>LABELS <b id="cntAnchors">..</b>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom-Right Live Cursor Sky Coordinates -->
+        <div class="map-hud-br">
+          <span id="coordReadout">RA 17h 45m DEC −29° 00' // l=000.0° b=+00.0°</span>
+        </div>
+
+        <!-- BOTTOM-DOCKED SYNCHRONIZED 4-D COSMIC TIME & HORIZON SCRUBBER -->
+        <div class="timeline-dock" id="timelineDock">
+          <div class="timeline-controls">
+            <button class="tl-play-btn" id="btnCinemaPlay" title="Play / Pause 4-D Powers-of-Ten Lightcone Cinema [Space]">▶</button>
+            <div class="tl-slice-group" id="sliceModeRow" role="group" aria-label="4-D Time Slice Mode">
+              <button class="micro-tab active" data-slice="full" title="Show entire 13.8 Gyr universe with glowing lookback wavefront">FULL</button>
+              <button class="micro-tab" data-slice="cumulative" title="Lightcone Cumulative: reveal universe from Earth out to scrubbed lookback time">CONE ≤t</button>
+              <button class="micro-tab" data-slice="shell" title="Epoch Onion-Shell: isolate only objects near the scrubbed lookback time">SHELL ≈t</button>
+            </div>
+          </div>
+          <div class="timeline-canvas-wrap">
+            <canvas id="timelineCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- SLIDE-IN RESIZABLE SPECTRA, RELATIVITY SANDBOX & MULTI-WAVELENGTH SKY LAB -->
+        <aside class="spectra-drawer" id="spectraDrawer" aria-label="Spectra and Relativity Lab">
+          <div class="spectra-resizer" id="labResizer" role="separator" aria-orientation="vertical" title="Drag to resize • Double-click to reset"></div>
+          <div class="spectra-head">
+            <div class="spectra-head-left">
+              <span class="spectra-kicker"><i class="led led-warn"></i>SPECTRA, RELATIVITY &amp; SKY SURVEY LAB</span>
+              <div class="spectra-title" id="labTitle">JADES-GS-Z14-0</div>
+              <div class="spectra-sub" id="labSub">03h 32m 20s · −27° 51' 20" · COSMIC DAWN</div>
+            </div>
+            <div class="spectra-head-actions">
+              <button class="hud-btn lab-close-btn" id="btnExpandLab" title="Expand / compact lab drawer">⤢</button>
+              <button class="hud-btn lab-close-btn" id="btnCloseLab" title="Close Spectra Lab [Esc]">✕</button>
+            </div>
+          </div>
+
+          <div class="spectra-body scroll-thin">
+            <!-- SECTION 1: LIVE COSMOLOGICAL REDSHIFT SPECTRUM SIMULATOR -->
+            <div class="lab-card">
+              <div class="lab-card-head">
+                <span class="lab-card-title">COSMOLOGICAL REDSHIFT SPECTRUM SIMULATOR</span>
+                <div class="lab-card-actions">
+                  <span class="lab-z-badge" id="labZVal">z = 14.32</span>
+                  <button class="micro-tab" id="btnLabSyncTarget" title="Sync redshift slider to locked celestial target">SYNC TARGET</button>
+                </div>
+              </div>
+              <canvas id="labSpectrumCanvas" class="lab-spec-canvas"></canvas>
+              <div class="lab-slider-row">
+                <span class="lab-sl-lbl">SCRUB z (0 → 1090)</span>
+                <input type="range" id="labZSlider" min="0" max="1000" value="390" class="lab-range" />
+              </div>
+              <div class="lab-rel-grid">
+                <div class="lab-kv"><span>WAVE STRETCH</span><b id="labStretchVal">15.3×</b></div>
+                <div class="lab-kv"><span>Lyα (121.6nm) OBS</span><b id="labLyaVal">1.86 μm</b></div>
+                <div class="lab-kv"><span>RECESSION v/c</span><b id="labRecVal">2.33 c</b></div>
+                <div class="lab-kv">
+                  <span>AMBIENT CMB</span>
+                  <b class="temp-with-dot"><i class="temp-swatch" id="labTempSwatch"></i><span id="labTempVal">41.8 K</span></b>
+                </div>
+              </div>
+              <div class="lab-scale-wrap">
+                <canvas id="labScaleCanvas" class="lab-scale-canvas"></canvas>
+                <div class="lab-scale-note">
+                  Left cube shows the physical size of space <code>a = 1/(1+z)</code> when the photon was emitted relative to today.
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTION 2: REAL MULTI-WAVELENGTH SKY SURVEY CUTOUT (CDS ALADIN HiPS) -->
+            <div class="lab-card">
+              <div class="lab-card-head">
+                <span class="lab-card-title">LIVE MULTI-WAVELENGTH SKY CUTOUT</span>
+                <span class="lab-band-tag" id="labSkyBand">Visible Light (400–700 nm)</span>
+              </div>
+              <div class="lab-btn-strip" id="labSurveyRow">
+                <button class="micro-tab active" data-survey="dss2">DSS2 OPT</button>
+                <button class="micro-tab" data-survey="twomass">2MASS NIR</button>
+                <button class="micro-tab" data-survey="allwise">ALLWISE IR</button>
+                <button class="micro-tab" data-survey="planck">PLANCK CMB</button>
+              </div>
+              <div class="lab-sky-frame">
+                <img id="labSkyImg" class="lab-sky-img loading" alt="" />
+                <div class="lab-sky-crosshair" aria-hidden="true"></div>
+                <div class="lab-sky-status" id="labSkyStatus">OPEN LAB TO STREAM SKY SURVEY</div>
+              </div>
+              <div class="lab-fov-bar" id="labFovRow">
+                <span class="lab-sl-lbl">FIELD OF VIEW:</span>
+                <button class="micro-tab" data-fov="0.083">5'</button>
+                <button class="micro-tab active" data-fov="0.25">15'</button>
+                <button class="micro-tab" data-fov="1.0">1°</button>
+                <button class="micro-tab" data-fov="4.0">4°</button>
+              </div>
+            </div>
+
+            <!-- SECTION 3: INTERACTIVE FLRW UNIVERSE SANDBOX -->
+            <div class="lab-card">
+              <div class="lab-card-head">
+                <span class="lab-card-title">FLRW RELATIVITY METRIC SANDBOX</span>
+                <span class="lab-band-tag">LIVE 4-D GEOMETRY</span>
+              </div>
+              <div class="lab-btn-strip" id="labCosmoPresetRow">
+                <button class="micro-tab active" data-cosmo="planck2018">PLANCK 2018</button>
+                <button class="micro-tab" data-cosmo="shoes">SH0ES H₀=73</button>
+                <button class="micro-tab" data-cosmo="eds">EINSTEIN-dS</button>
+                <button class="micro-tab" data-cosmo="milne">MILNE</button>
+              </div>
+              <div class="lab-cosmo-sliders">
+                <label class="lab-sl-grid">
+                  <span>H₀ (km/s/Mpc)</span>
+                  <input type="range" id="labH0Slider" min="45" max="95" step="0.2" value="67.4" class="lab-range" />
+                  <b id="labH0Val">67.4</b>
+                </label>
+                <label class="lab-sl-grid">
+                  <span>Ωm (MATTER)</span>
+                  <input type="range" id="labOmSlider" min="0.005" max="1.2" step="0.005" value="0.315" class="lab-range" />
+                  <b id="labOmVal">0.315</b>
+                </label>
+                <label class="lab-sl-grid">
+                  <span>ΩΛ (DARK ENERGY)</span>
+                  <input type="range" id="labOlSlider" min="0.0" max="1.0" step="0.005" value="0.685" class="lab-range" />
+                  <b id="labOlVal">0.685</b>
+                </label>
+              </div>
+              <div class="lab-cosmo-readout" id="labCosmoReadout"></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <div class="col-resizer" id="rightColResizer" data-side="right" role="separator" aria-orientation="vertical" title="Drag to resize right sidebar • Double-click to reset"></div>
+
+      <!-- RIGHT SIDEBAR: TARGET DOSSIER + SPACETIME RADAR, COSMOLOGY CHARTS, DISCOVERY LOG -->
+      <aside class="side-col right-col" id="rightCol">
+        <div class="side-col-inner" data-col="right">
+          <!-- LOCKED CELESTIAL TARGET DOSSIER + 4-D LIGHTCONE RADAR -->
+          <section class="hud-panel panel-dossier" data-panel-id="dossier" data-default-weight="44">
+            <div class="panel-header">
+              <span class="panel-title"><i class="led led-accent" id="dossierLed"></i>CELESTIAL DOSSIER</span>
+              <div class="panel-header-right">
+                <span class="panel-meta" id="dossierCode">JWST // COSMIC DAWN</span>
+                <button class="panel-collapse-btn" title="Collapse/expand panel" aria-expanded="true">▾</button>
+              </div>
+            </div>
+            <div class="dossier-body scroll-thin">
+              <div class="dossier-top">
+                <div class="radar-wrap" title="Live 4-D Past Lightcone: Cyan = Comoving Cone (NOW), Amber = Proper Distance Teardrop (AT EMISSION), White = Photon Flight">
+                  <canvas id="radarCanvas" width="112" height="112"></canvas>
+                  <span class="radar-tag">4D CONE</span>
+                </div>
+                <div class="dossier-identity">
+                  <div class="dossier-op" id="dossierName">JADES-GS-z14-0</div>
+                  <div class="dossier-loc" id="dossierSub">Lyman-Break Galaxy · JWST NIRSpec</div>
+                  <div class="dossier-coords" id="dossierCoords">03h 32m 20s, −27° 51' 20"</div>
+                  <div class="dossier-badges">
+                    <span class="status-pill warn" id="dossierEraPill">COSMIC DAWN</span>
+                    <span class="status-pill neutral" id="dossierCatPill">JWST</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- EARTH-HISTORY / COSMIC SYNCHRONICITY CALLOUT -->
+              <div class="earth-sync-box" id="dossierEarthSync">
+                <span class="sync-kicker">WHEN THIS LIGHT DEPARTED</span>
+                <div class="sync-text" id="dossierSyncText">Loading lookback synchronicity...</div>
+              </div>
+
+              <!-- 6-CELL RELATIVISTIC 4-D TELEMETRY GRID -->
+              <div class="dossier-kv-grid six-cell">
+                <div class="kv-cell">
+                  <span class="kv-k">LOOKBACK TIME</span>
+                  <span class="kv-v accent-ok" id="kvLookback">13.51 Gyr</span>
+                </div>
+                <div class="kv-cell">
+                  <span class="kv-k">REDSHIFT z</span>
+                  <span class="kv-v accent-warn" id="kvRedshift">14.32</span>
+                </div>
+                <div class="kv-cell">
+                  <span class="kv-k">COMOVING (NOW)</span>
+                  <span class="kv-v accent-sec" id="kvComoving">33.9 Gly</span>
+                </div>
+                <div class="kv-cell">
+                  <span class="kv-k">PROPER (AT EMIT)</span>
+                  <span class="kv-v" id="kvProperEmit">2.21 Gly</span>
+                </div>
+                <div class="kv-cell">
+                  <span class="kv-k">RECESSION v/c</span>
+                  <span class="kv-v" id="kvRecession">2.33 c</span>
+                </div>
+                <div class="kv-cell">
+                  <span class="kv-k">UNIVERSE AGE</span>
+                  <span class="kv-v" id="kvUniAge">0.29 Gyr</span>
+                </div>
+              </div>
+
+              <div class="dossier-brief" id="dossierBrief"></div>
+
+              <div class="dossier-meta-line" id="dossierMetaLine"></div>
+
+              <div class="dossier-actions">
+                <button class="dossier-btn" id="btnDossierFly" title="Fly 3D camera directly to target">FLY TO</button>
+                <button class="dossier-btn" id="btnDossierPing" title="Emit photon locator pulse">PING</button>
+                <button class="dossier-btn accent-btn" id="btnDossierSpectra" title="Inspect redshift spectrum &amp; real sky cutout in Spectra Lab">SPECTRA &amp; SKY</button>
+                <a class="dossier-source-btn" id="btnDossierSource" href="#" target="_blank" rel="noopener noreferrer">SIMBAD ↗</a>
+              </div>
+            </div>
+          </section>
+
+          <div class="panel-splitter" role="separator" aria-orientation="horizontal" title="Drag to resize • Double-click to reset"></div>
+
+          <!-- 4 SWITCHABLE COSMOLOGICAL DIAGNOSTIC CHARTS -->
+          <section class="hud-panel panel-spectrum" data-panel-id="charts" data-default-weight="28">
+            <div class="panel-header">
+              <span class="panel-title"><i class="led led-ok"></i><span id="chartTitle">HUBBLE &amp; dA TURNAROUND</span></span>
+              <div class="panel-header-right">
+                <div class="log-filters" id="chartModes" role="group" aria-label="Cosmology diagnostic chart">
+                  <button class="micro-tab active" data-chart="hubble" title="Comoving, Lookback &amp; Angular-Diameter Distance vs Redshift z">HUBBLE</button>
+                  <button class="micro-tab" data-chart="sfr" title="Madau-Dickinson Cosmic Star Formation Rate &amp; Reionization">SFR</button>
+                  <button class="micro-tab" data-chart="expansion" title="Live FLRW Scale Factor a(t) Past &amp; Future">a(t)</button>
+                  <button class="micro-tab" data-chart="hist" title="Logarithmic Distance Census of All Loaded Catalogs">CENSUS</button>
+                </div>
+                <button class="panel-collapse-btn" title="Collapse/expand panel" aria-expanded="true">▾</button>
+              </div>
+            </div>
+            <div class="spectrum-wrap">
+              <canvas id="chartCanvas"></canvas>
+            </div>
+          </section>
+
+          <div class="panel-splitter" role="separator" aria-orientation="horizontal" title="Drag to resize • Double-click to reset"></div>
+
+          <!-- COSMIC TELEMETRY & HORIZON LOG -->
+          <section class="hud-panel panel-log" data-panel-id="log" data-default-weight="28">
+            <div class="panel-header">
+              <span class="panel-title"><i class="led led-accent"></i>OBSERVATORY LOG</span>
+              <div class="panel-header-right">
+                <span class="panel-meta" id="logCountMeta">ONLINE</span>
+                <button class="panel-collapse-btn" title="Collapse/expand panel" aria-expanded="true">▾</button>
+              </div>
+            </div>
+            <div class="log-feed scroll-thin" id="logFeed"></div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <!-- BOTTOM COMMAND & LAYER BAR -->
+    <footer class="bottom-bar">
+      <div class="layer-toggles" id="layerToggles">
+        <button class="layer-pill active" data-layer="stars" title="Toggle Hipparcos/HYG stars [1]"><em>1</em>STARS</button>
+        <button class="layer-pill active" data-layer="dso" title="Toggle Milky Way &amp; DSOs [2]"><em>2</em>MW/DSO</button>
+        <button class="layer-pill active" data-layer="exoplanets" title="Toggle NASA Exoplanets [3]"><em>3</em>EXO</button>
+        <button class="layer-pill active" data-layer="galaxies" title="Toggle 3D Cosmic Web Galaxies [4]"><em>4</em>GAL</button>
+        <button class="layer-pill active" data-layer="quasars" title="Toggle High-z Quasars [5]"><em>5</em>QSO</button>
+        <button class="layer-pill active" data-layer="jwst" title="Toggle JWST Cosmic Dawn [6]"><em>6</em>JWST</button>
+        <button class="layer-pill active" data-layer="cmb" title="Toggle Real Planck 2018 CMB [8]"><em>8</em>CMB</button>
+        <button class="layer-pill active" data-layer="shells" title="Toggle 4-D Isochrone Shells [9]"><em>9</em>SHELLS</button>
+      </div>
+
+      <form class="cmd-form" id="cmdForm" autocomplete="off">
+        <span class="cmd-prompt">LIGHTCONE://CMD &gt;</span>
+        <input
+          type="text"
+          id="cmdInput"
+          class="cmd-input"
+          placeholder="help, fly m87, fly jades, mode cone, metric proper, z 14.32, spectra, cinema, cosmo shoes..."
+          spellcheck="false"
+        />
+        <span class="cmd-hint" id="cmdHint"></span>
+      </form>
+
+      <div class="bottom-telemetry">
+        <span class="link-badge" id="catalogTotalBadge"><i class="led led-ok"></i><span id="catalogTotalText">EMPIRICAL ARCHIVE</span></span>
+        <span class="fps-badge" id="fpsReadout">60 FPS</span>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
