@@ -44,6 +44,9 @@ const state = {
   theme: 'cosmos',
   leftCollapsed: false,
   rightCollapsed: false,
+  prePilotLeft: false,
+  prePilotRight: false,
+  canopyVisible: true,
   cinemaPlaying: false,
   cinemaDir: 1,
   activeBookmarkIdx: SCALE_BOOKMARKS.length - 1,
@@ -85,6 +88,7 @@ const engine = new UniverseEngine({
   stageEl: mapStage,
   glCanvas,
   hudCanvas,
+  canopyEl: $('falconCanopy'),
   cosmology: cosmo,
   anchors: COSMIC_ANCHORS,
   onSelectObject: (obj) => selectTarget(obj, { fly: false }),
@@ -95,6 +99,24 @@ const engine = new UniverseEngine({
       const raShort = formatRA(sky.ra).slice(0, 7);
       const decShort = formatDec(sky.dec).slice(0, 8);
       el.textContent = `RA ${raShort} DEC ${decShort} // l=${sky.l.toFixed(1)}° b=${sky.b >= 0 ? '+' : '−'}${Math.abs(sky.b).toFixed(1)}°`;
+    }
+  },
+  onShipTelemetry: (tel) => {
+    // Live 4-D Position-Coupled Chronometer: moving outward in space moves backward in time!
+    applyActiveLookback(tel.shipLookbackYr, { fromShip: true });
+    const lockBtn = $('btnPointerLock');
+    if (lockBtn) {
+      const locked = engine.pilot.pointerLocked;
+      lockBtn.classList.toggle('active', locked);
+      lockBtn.textContent = locked ? 'MOUSE LOCKED (ESC)' : 'MOUSE LOOK';
+    }
+  },
+  onWarpChange: (engaging, obj) => {
+    if (engaging) {
+      sfx.warpEngage();
+      if (obj) appendLog('OK', `HYPERDRIVE ENGAGED — WARPING TO ${obj.name.toUpperCase()} (${formatDistanceLy(obj.desc.comovingLy)}).`);
+    } else {
+      sfx.warpDisengage();
     }
   },
   onFps: (fps) => {
@@ -537,6 +559,9 @@ function toggleCinema() {
 // PROJECTION, THEME, LAYER & LAYOUT CONTROLS
 // ============================================================================
 function setMode(mode) {
+  if (mode === 'sky' && engine.pilot.active) {
+    setPilotMode(false);
+  }
   engine.setMode(mode);
   sfx.morph();
 
@@ -547,6 +572,54 @@ function setMode(mode) {
   updateProjectionBanner();
   syncUrlState();
   appendLog('INFO', `PROJECTION SWITCHED TO ${mode.toUpperCase()}.`);
+}
+
+function setPilotMode(active) {
+  const next = Boolean(active);
+  if (next === engine.pilot.active) return;
+
+  if (next) {
+    stopCinema();
+    if (engine.mode === 'sky') setMode('log');
+    state.prePilotLeft = state.leftCollapsed;
+    state.prePilotRight = state.rightCollapsed;
+    toggleLeftSidebar(true);
+    toggleRightSidebar(true);
+    $('layerSwitchboard').classList.add('hidden');
+    document.querySelector('.map-hud-br')?.classList.add('hidden');
+    $('cockpitBar')?.classList.remove('hidden');
+    $('falconCanopy')?.classList.toggle('hidden', !state.canopyVisible);
+    $('btnPilotMode')?.classList.add('active');
+    engine.setPilotMode(true);
+    sfx.cockpitToggle(true);
+    updateProjectionBanner();
+    appendLog('OK', 'STARSHIP PILOT BRIDGE ONLINE — WASD THRUST · Q/E ROLL · SPACE/C VERTICAL · SHIFT HYPERDRIVE · K CANOPY.');
+  } else {
+    engine.setPilotMode(false);
+    $('cockpitBar')?.classList.add('hidden');
+    $('falconCanopy')?.classList.add('hidden');
+    $('btnPilotMode')?.classList.remove('active');
+    $('layerSwitchboard').classList.remove('hidden');
+    document.querySelector('.map-hud-br')?.classList.remove('hidden');
+    toggleLeftSidebar(state.prePilotLeft);
+    toggleRightSidebar(state.prePilotRight);
+    sfx.cockpitToggle(false);
+    updateProjectionBanner();
+    appendLog('INFO', 'EXITED PILOT BRIDGE — ORBITAL OBSERVATORY RESTORED.');
+  }
+  syncUrlState();
+}
+
+function setCanopyVisible(visible) {
+  state.canopyVisible = Boolean(visible);
+  if (engine.pilot.active) {
+    $('falconCanopy')?.classList.toggle('hidden', !state.canopyVisible);
+  }
+  const btn = $('btnToggleCanopy');
+  if (btn) {
+    btn.classList.toggle('active', state.canopyVisible);
+    btn.textContent = state.canopyVisible ? 'CANOPY ON' : 'CANOPY OFF';
+  }
 }
 
 function setConeMetric(metric) {
@@ -566,6 +639,16 @@ function setConeMetric(metric) {
 }
 
 function updateProjectionBanner() {
+  const frameShort = engine.coordFrame === 'equatorial' ? 'EQ J2000' : engine.coordFrame === 'supergalactic' ? 'SUPERGAL' : 'GALACTIC';
+  if (engine.pilot.active) {
+    const shortMode = engine.mode === 'cone'
+      ? (engine.coneMetric === 'proper' ? '4-D TEARDROP' : '4-D LIGHTCONE')
+      : engine.mode === 'web'
+        ? 'COMOVING WEB'
+        : '3D LOG-COSMOS';
+    $('mapProjectionLabel').textContent = `BRIDGE (6-DOF): ${shortMode} // ${frameShort}`;
+    return;
+  }
   const frameLbl = engine.coordFrame === 'equatorial'
     ? 'EQUATORIAL J2000 (RA, Dec)'
     : engine.coordFrame === 'supergalactic'
@@ -641,7 +724,7 @@ function handleResize() {
 // INTERACTIVE CLI (`LIGHTCONE://CMD >`) WITH AUTOCOMPLETE & HISTORY
 // ============================================================================
 const CLI_COMMANDS = [
-  'help', 'fly', 'focus', 'mode', 'metric', 'frame', 'color', 'slice', 'z', 'age',
+  'help', 'pilot', 'canopy', 'warp', 'fly', 'focus', 'mode', 'metric', 'frame', 'color', 'slice', 'z', 'age',
   'spectra', 'lab', 'cinema', 'cosmo', 'cmb', 'theme', 'chart', 'reset', 'panels', 'clear',
 ];
 
@@ -658,7 +741,30 @@ function executeCommand(raw) {
   const argLower = arg.toLowerCase();
 
   if (cmd === 'help') {
-    appendLog('INFO', 'CMDS: fly <name>, mode <log|cone|web|sky>, metric <comoving|proper>, frame <gal|eq|sgal>, color <spectral|redshift|epoch>, slice <full|cone|shell>, z <num>, age <gyr>, spectra, cinema, cosmo <planck2018|shoes|eds|milne>, theme <cosmos|jwst|emerald|redshift>, reset.');
+    appendLog('INFO', 'CMDS: pilot [on|off], canopy [on|off], warp <name>, fly <name>, mode <log|cone|web|sky>, metric <comoving|proper>, frame <gal|eq|sgal>, color <spectral|redshift|epoch>, slice <full|cone|shell>, z <num>, age <gyr>, spectra, cinema, cosmo <planck2018|shoes|eds|milne>, theme <cosmos|jwst|emerald|redshift>, reset.');
+    return;
+  }
+  if (cmd === 'pilot' || cmd === 'cockpit' || cmd === 'falcon') {
+    if (argLower === 'off' || argLower === 'exit') setPilotMode(false);
+    else if (argLower === 'on') setPilotMode(true);
+    else setPilotMode(!engine.pilot.active);
+    return;
+  }
+  if (cmd === 'canopy') {
+    if (argLower === 'off') setCanopyVisible(false);
+    else if (argLower === 'on') setCanopyVisible(true);
+    else setCanopyVisible(!state.canopyVisible);
+    return;
+  }
+  if (cmd === 'warp') {
+    if (!engine.pilot.active) setPilotMode(true);
+    const targetObj = arg ? engine.searchAnyObject(arg) : selectedTarget;
+    if (targetObj) {
+      selectTarget(targetObj, { fly: false });
+      engine.warpToObject(targetObj);
+    } else {
+      appendLog('WARN', `NO TARGET FOUND FOR WARP "${arg.toUpperCase()}".`);
+    }
     return;
   }
   if (cmd === 'fly' || cmd === 'focus' || cmd === 'find') {
@@ -805,6 +911,7 @@ function syncUrlState() {
     const p = new URLSearchParams();
     p.set('mode', engine.mode);
     if (engine.mode === 'cone') p.set('metric', engine.coneMetric);
+    if (engine.pilot.active) p.set('pilot', '1');
     if (state.theme !== 'cosmos') p.set('theme', state.theme);
     if (selectedTarget?.isAnchor) p.set('target', selectedTarget.id);
     const nextUrl = `${window.location.pathname}?${p.toString()}`;
@@ -844,6 +951,22 @@ function bindUI() {
   $('epochBadgeBtn').addEventListener('click', () => {
     const next = (state.activeBookmarkIdx + 1) % SCALE_BOOKMARKS.length;
     jumpToBookmark(next);
+  });
+
+  // Pilot Mode & Cockpit Bridge Buttons
+  $('btnPilotMode')?.addEventListener('click', () => setPilotMode(!engine.pilot.active));
+  $('btnExitPilot')?.addEventListener('click', () => setPilotMode(false));
+  $('btnToggleCanopy')?.addEventListener('click', () => {
+    sfx.click();
+    setCanopyVisible(!state.canopyVisible);
+  });
+  $('btnPointerLock')?.addEventListener('click', () => {
+    sfx.click();
+    engine.togglePointerLock();
+  });
+  $('btnWarpToTarget')?.addEventListener('click', () => {
+    const tgt = selectedTarget || engine.enrichedAnchors.find((a) => a.id === 'andromeda');
+    if (tgt) engine.warpToObject(tgt);
   });
 
   // Spectra Lab button
@@ -1025,19 +1148,36 @@ function bindUI() {
       return;
     }
     const key = e.key.toLowerCase();
+
+    // Always-available Pilot Mode / Canopy / CLI / Sidebar toggles
+    if (key === 'p') { setPilotMode(!engine.pilot.active); return; }
+    if (key === 'k' && engine.pilot.active) { sfx.click(); setCanopyVisible(!state.canopyVisible); return; }
+    if (key === 'l' && engine.pilot.active) { sfx.click(); engine.togglePointerLock(); return; }
+    if (e.key === '/') { e.preventDefault(); cmdInput.focus(); return; }
+    if (e.key === '[') { toggleLeftSidebar(); return; }
+    if (e.key === ']') { toggleRightSidebar(); return; }
+    if (key === 'm') { $('btnAudio').click(); return; }
+    if (key === 'f') { $('btnFullscreen').click(); return; }
+    if (e.key === 'Escape') { spectraLab.close(); return; }
+
+    // While piloting, WASD / Q / E / C / Space / Arrows are reserved for 6-DOF flight!
+    if (engine.pilot.active) {
+      if (key === 'v') {
+        const order = ['log', 'cone', 'web'];
+        setMode(order[(order.indexOf(engine.mode) + 1) % order.length]);
+      } else if (key === 'g' && selectedTarget) {
+        engine.warpToObject(selectedTarget);
+      }
+      return;
+    }
+
     if (e.key === ' ') { e.preventDefault(); toggleCinema(); }
     else if (key === 'v') {
       const order = ['log', 'cone', 'web', 'sky'];
       setMode(order[(order.indexOf(engine.mode) + 1) % order.length]);
     } else if (key === 's') { spectraLab.toggle(selectedTarget); }
     else if (key === 'h') { toggleCosmosOnly(); }
-    else if (key === '[') { toggleLeftSidebar(); }
-    else if (key === ']') { toggleRightSidebar(); }
     else if (key === 'r') { engine.resetView(); }
-    else if (key === 'm') { $('btnAudio').click(); }
-    else if (key === 'f') { $('btnFullscreen').click(); }
-    else if (e.key === '/') { e.preventDefault(); cmdInput.focus(); }
-    else if (e.key === 'Escape') { spectraLab.close(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       stopCinema();
       const u = lookbackYrToTimelineNorm(engine.activeLookbackYr, cosmo.ageGyr);
@@ -1072,13 +1212,15 @@ function init() {
   renderBookmarksList();
   renderCatalogList();
 
+  // Parse URL params BEFORE any state setter calls syncUrlState()!
+  const params = new URLSearchParams(window.location.search);
+
   // Restore saved theme & URL params
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_PREFS) || '{}');
-    if (saved.theme) setTheme(saved.theme);
+    if (saved.theme && !params.get('theme')) setTheme(saved.theme);
   } catch {}
 
-  const params = new URLSearchParams(window.location.search);
   if (params.get('theme')) setTheme(params.get('theme'));
   if (params.get('mode')) setMode(params.get('mode'));
   if (params.get('metric') && engine.mode === 'cone') setConeMetric(params.get('metric'));
@@ -1093,8 +1235,10 @@ function init() {
     engine.enrichedAnchors[0];
   if (initialObj) selectTarget(initialObj, { fly: false });
 
+  if (params.get('pilot') === '1') setPilotMode(true);
+
   appendLog('OK', 'LIGHTCONE 4-D OBSERVABLE UNIVERSE ENGINE ONLINE (PLANCK 2018 ΛCDM).');
-  appendLog('INFO', 'DRAG TO ORBIT · SCROLL ACROSS 16 ORDERS OF MAGNITUDE · CLICK 4D CONE FOR RELATIVISTIC TEARDROP.');
+  appendLog('INFO', 'CLICK ✦ PILOT [P] TO FLY A 6-DOF STARSHIP THROUGH 13.8 Gyr OF SPACETIME WITH FALCON VIEWPORT CANOPY.');
 
   loadEmpiricalArchives();
 }

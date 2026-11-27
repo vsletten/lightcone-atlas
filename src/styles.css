@@ -253,6 +253,8 @@ body.crt-enabled .crt-overlay { opacity: 1; }
 .hud-btn.active { border-color: var(--border-bright); color: var(--accent); background: var(--accent-soft); }
 .lab-top-btn { border-color: rgba(var(--secondary-rgb), 0.55); color: var(--secondary); background: rgba(var(--secondary-rgb), 0.09); }
 .lab-top-btn:hover, .lab-top-btn.active { border-color: var(--secondary); background: rgba(var(--secondary-rgb), 0.22); color: #fff; box-shadow: 0 0 10px rgba(var(--secondary-rgb), 0.3); }
+.pilot-top-btn { border-color: rgba(var(--ok-rgb), 0.58); color: var(--ok); background: rgba(var(--ok-rgb), 0.09); font-weight: 700; }
+.pilot-top-btn:hover, .pilot-top-btn.active { border-color: var(--ok); background: rgba(var(--ok-rgb), 0.22); color: #fff; box-shadow: 0 0 12px rgba(var(--ok-rgb), 0.38); }
 
 .theme-dots { display: flex; align-items: center; gap: 5px; padding: 0 3px; }
 .theme-dot {
@@ -454,7 +456,103 @@ body.crt-enabled .crt-overlay { opacity: 1; }
   display: block;
 }
 #cosmosGlCanvas { z-index: 1; transition: opacity 0.22s ease; }
-#cosmosHudCanvas { z-index: 2; pointer-events: none; }
+#cosmosHudCanvas { z-index: 4; pointer-events: none; }
+
+/* ==========================================================================
+   MILLENNIUM FALCON-INSPIRED RADIAL STARSHIP VIEWPORT CANOPY & COCKPIT BAR
+   ========================================================================== */
+.falcon-canopy {
+  --canopy-x: 0px;
+  --canopy-y: 0px;
+  --canopy-roll: 0deg;
+  --warp-glow: 0;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+.falcon-canopy-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transform-origin: 50% 48%;
+  transform: scale(1.045) translate3d(var(--canopy-x), var(--canopy-y), 0) rotate(var(--canopy-roll));
+  will-change: transform;
+}
+.canopy-rim-glow {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 calc(3px + var(--warp-glow) * 8px) var(--accent));
+}
+.canopy-led-accent { fill: var(--accent); }
+.canopy-led-ok { fill: var(--ok); }
+.canopy-led-warn { fill: var(--warn); }
+
+.cockpit-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  background: rgba(3, 10, 22, 0.90);
+  border: 1px solid var(--border-bright);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.7), 0 0 16px rgba(var(--accent-rgb), 0.18);
+  backdrop-filter: blur(10px);
+  max-width: calc(100% - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.cockpit-btn {
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.42);
+  color: var(--text-main);
+  padding: 3.5px 8px;
+  font: 700 9px/1.1 inherit;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s;
+}
+.cockpit-btn:hover, .cockpit-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.cockpit-btn.warp-btn {
+  border-color: rgba(var(--warn-rgb), 0.65);
+  color: var(--warn);
+  background: rgba(var(--warn-rgb), 0.12);
+}
+.cockpit-btn.warp-btn:hover {
+  background: var(--warn);
+  color: #02040a;
+  box-shadow: 0 0 12px rgba(var(--warn-rgb), 0.45);
+}
+.cockpit-btn.exit-btn {
+  border-color: rgba(var(--crit-rgb), 0.5);
+  color: var(--crit);
+}
+.cockpit-btn.exit-btn:hover {
+  background: var(--crit);
+  color: #ffffff;
+}
+.cockpit-hint {
+  font-size: 8.5px;
+  color: var(--text-dim);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  padding-left: 4px;
+  border-left: 1px solid var(--border);
+}
+@media (max-width: 1120px) {
+  .cockpit-hint { display: none; }
+}
 
 /* Dock Handles */
 .dock-handle {

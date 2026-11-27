@@ -67,7 +67,8 @@
           <button class="seg-btn" id="btnModeSky" data-mode="sky" title="Full-Sky 2D Equal-Area Astronomical Mollweide Projection">SKY 2D</button>
         </div>
 
-        <button class="hud-btn lab-top-btn" id="btnOpenLab" title="Open Slide-In Spectra, FLRW Relativity Sandbox &amp; Sky Survey Lab [S]">SPECTRA LAB</button>
+        <button class="hud-btn pilot-top-btn" id="btnPilotMode" title="Enter 6-DOF Starship Pilot Mode with Millennium Falcon-style viewport canopy [P]">✦ PILOT</button>
+        <button class="hud-btn lab-top-btn" id="btnOpenLab" title="Open Slide-In Spectra, FLRW Relativity Sandbox &amp; Sky Survey Lab [S]">SPECTRA</button>
 
         <div class="segmented-control panel-controls" role="group" aria-label="Sidebar layout">
           <button class="seg-btn active" id="btnToggleLeft" title="Slide left sidebar in/out ([)" aria-pressed="true">◧</button>
@@ -182,6 +183,115 @@
       <section class="map-stage hud-panel" id="mapStage">
         <canvas id="cosmosGlCanvas"></canvas>
         <canvas id="cosmosHudCanvas"></canvas>
+
+        <!-- MILLENNIUM FALCON-INSPIRED RADIAL STARSHIP VIEWPORT CANOPY (TOGGLEABLE IN PILOT MODE [K]) -->
+        <div class="falcon-canopy hidden" id="falconCanopy" aria-hidden="true">
+          <svg class="falcon-canopy-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <!-- Brushed dark Corellian hull alloy gradients -->
+              <linearGradient id="hullMetalH" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#05080f" stop-opacity="0.96"/>
+                <stop offset="50%" stop-color="#141e2e" stop-opacity="0.92"/>
+                <stop offset="100%" stop-color="#05080f" stop-opacity="0.96"/>
+              </linearGradient>
+              <linearGradient id="hullMetalV" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#172233" stop-opacity="0.94"/>
+                <stop offset="45%" stop-color="#0a101b" stop-opacity="0.96"/>
+                <stop offset="100%" stop-color="#04070d" stop-opacity="0.98"/>
+              </linearGradient>
+              <radialGradient id="glassVignette" cx="50%" cy="48%" r="64%">
+                <stop offset="68%" stop-color="#000000" stop-opacity="0"/>
+                <stop offset="92%" stop-color="#02060e" stop-opacity="0.32"/>
+                <stop offset="100%" stop-color="#010308" stop-opacity="0.72"/>
+              </radialGradient>
+              <linearGradient id="glassSheen" x1="0" y1="0" x2="0.8" y2="1">
+                <stop offset="0%" stop-color="#7fe8ff" stop-opacity="0.06"/>
+                <stop offset="30%" stop-color="#ffffff" stop-opacity="0.015"/>
+                <stop offset="60%" stop-color="#000000" stop-opacity="0"/>
+                <stop offset="100%" stop-color="#7fe8ff" stop-opacity="0.035"/>
+              </linearGradient>
+              <mask id="canopyMask">
+                <rect width="1600" height="900" fill="white"/>
+                <!-- Main panoramic dome glass opening -->
+                <ellipse cx="800" cy="436" rx="732" ry="432" fill="black"/>
+              </mask>
+            </defs>
+
+            <!-- Subtle curved canopy glass sheen & peripheral depth vignette -->
+            <rect width="1600" height="900" fill="url(#glassSheen)"/>
+            <rect width="1600" height="900" fill="url(#glassVignette)"/>
+
+            <!-- Outer curved armored cockpit bulkhead ring -->
+            <rect width="1600" height="900" fill="url(#hullMetalV)" mask="url(#canopyMask)"/>
+
+            <!-- Iconic Millennium Falcon radial nose-cone glass struts radiating from central oculus! -->
+            <g class="canopy-struts">
+              <!-- Inner glazed nose-cone oculus ring (ultra-sleek 7px metallic bezel) -->
+              <ellipse cx="800" cy="436" rx="318" ry="248" fill="none" stroke="url(#hullMetalV)" stroke-width="8" opacity="0.82"/>
+              <ellipse cx="800" cy="436" rx="318" ry="248" fill="none" class="canopy-rim-glow" stroke-width="1.2" opacity="0.52"/>
+              <ellipse cx="800" cy="436" rx="312" ry="243" fill="none" stroke="#364a63" stroke-width="0.8" opacity="0.45"/>
+
+              <!-- Upper-left radial strut (142 deg) -->
+              <polygon points="562,272 574,258 175,-20 120,-20" fill="url(#hullMetalH)"/>
+              <line x1="562" y1="272" x2="120" y2="-20" class="canopy-rim-glow" stroke-width="1.1" opacity="0.48"/>
+              <line x1="574" y1="258" x2="175" y2="-20" stroke="#334862" stroke-width="0.9" opacity="0.5"/>
+
+              <!-- Upper-right radial strut (38 deg) -->
+              <polygon points="1038,272 1026,258 1425,-20 1480,-20" fill="url(#hullMetalH)"/>
+              <line x1="1038" y1="272" x2="1480" y2="-20" class="canopy-rim-glow" stroke-width="1.1" opacity="0.48"/>
+              <line x1="1026" y1="258" x2="1425" y2="-20" stroke="#334862" stroke-width="0.9" opacity="0.5"/>
+
+              <!-- Mid-left horizontal-taper radial strut -->
+              <polygon points="484,424 484,442 -30,492 -30,452" fill="url(#hullMetalV)"/>
+              <line x1="484" y1="424" x2="-30" y2="452" class="canopy-rim-glow" stroke-width="1.0" opacity="0.45"/>
+              <line x1="484" y1="442" x2="-30" y2="492" stroke="#334862" stroke-width="0.9" opacity="0.5"/>
+
+              <!-- Mid-right horizontal-taper radial strut -->
+              <polygon points="1116,424 1116,442 1630,492 1630,452" fill="url(#hullMetalV)"/>
+              <line x1="1116" y1="424" x2="1630" y2="452" class="canopy-rim-glow" stroke-width="1.0" opacity="0.45"/>
+              <line x1="1116" y1="442" x2="1630" y2="492" stroke="#334862" stroke-width="0.9" opacity="0.5"/>
+
+              <!-- Lower-left diagonal console rib -->
+              <polygon points="562,600 578,614 235,920 175,920" fill="url(#hullMetalH)"/>
+              <line x1="562" y1="600" x2="175" y2="920" class="canopy-rim-glow" stroke-width="1.0" opacity="0.45"/>
+
+              <!-- Lower-right diagonal console rib -->
+              <polygon points="1038,600 1022,614 1365,920 1425,920" fill="url(#hullMetalH)"/>
+              <line x1="1038" y1="600" x2="1425" y2="920" class="canopy-rim-glow" stroke-width="1.0" opacity="0.45"/>
+
+              <!-- Top center vertical overhead spine strut -->
+              <polygon points="790,188 810,188 818,-20 782,-20" fill="url(#hullMetalH)"/>
+              <line x1="790" y1="188" x2="782" y2="-20" class="canopy-rim-glow" stroke-width="0.9" opacity="0.4"/>
+              <line x1="810" y1="188" x2="818" y2="-20" class="canopy-rim-glow" stroke-width="0.9" opacity="0.4"/>
+
+              <!-- Sleek recessed lower bridge console brow -->
+              <path d="M -20 845 Q 340 765 560 806 L 620 835 L 980 835 L 1040 806 Q 1260 765 1620 845 L 1620 920 L -20 920 Z" fill="url(#hullMetalV)" opacity="0.94"/>
+              <path d="M -20 845 Q 340 765 560 806 L 620 835 L 980 835 L 1040 806 Q 1260 765 1620 845" fill="none" class="canopy-rim-glow" stroke-width="1.4" opacity="0.58"/>
+
+              <!-- Outer dome rim bevel highlight -->
+              <ellipse cx="800" cy="436" rx="732" ry="432" fill="none" class="canopy-rim-glow" stroke-width="1.6" opacity="0.5"/>
+
+              <!-- Subtle bridge status console micro-LEDs on lower left & right cowling -->
+              <g opacity="0.72">
+                <rect x="242" y="818" width="22" height="4" rx="1" class="canopy-led-accent"/>
+                <rect x="270" y="818" width="14" height="4" rx="1" class="canopy-led-ok"/>
+                <rect x="290" y="818" width="10" height="4" rx="1" class="canopy-led-warn"/>
+                <rect x="1298" y="818" width="10" height="4" rx="1" class="canopy-led-warn"/>
+                <rect x="1314" y="818" width="14" height="4" rx="1" class="canopy-led-ok"/>
+                <rect x="1334" y="818" width="22" height="4" rx="1" class="canopy-led-accent"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <!-- COMPACT STARSHIP PILOT BRIDGE CONTROL BAR (VISIBLE IN PILOT MODE) -->
+        <div class="cockpit-bar hidden" id="cockpitBar" role="group" aria-label="Starship flight controls">
+          <button class="cockpit-btn warp-btn" id="btnWarpToTarget" title="Engage Autopilot Hyperdrive directly to locked celestial target">⚡ WARP TO TARGET</button>
+          <button class="cockpit-btn active" id="btnToggleCanopy" title="Toggle Millennium Falcon-style radial canopy struts [K]">CANOPY ON</button>
+          <button class="cockpit-btn" id="btnPointerLock" title="Lock mouse cursor for FPS cockpit steering (Esc to release)">MOUSE LOOK</button>
+          <button class="cockpit-btn exit-btn" id="btnExitPilot" title="Return to Orbital Observatory view [P]">EXIT PILOT</button>
+          <span class="cockpit-hint">WASD Move · Q/E Roll · Space/C Up/Dn · Drag/Arrows Steer · Shift Hyperdrive · Scroll Throttle</span>
+        </div>
 
         <!-- Sliding Sidebar Edge Dock Handles -->
         <button class="dock-handle dock-left" id="dockLeftBtn" title="Slide left sidebar ([)" aria-label="Toggle left sidebar">‹</button>

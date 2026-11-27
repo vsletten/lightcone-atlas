@@ -16,6 +16,7 @@ import {
   galacticDegToThreeUnit,
   galacticToEq,
   galacticToSupergalactic,
+  logRadiusToLy,
   lyToLogRadius,
   redshiftToRgb,
   skyToThreeUnit,
@@ -25,6 +26,7 @@ import {
 } from './cosmology.js';
 import { getCosmicEra } from './data/cosmicHistory.js';
 import { generateMilkyWayStructure, generateSpiralArmPolylines } from './data/milkyWay.js';
+import { drawPilotAvionics, updateCanopyParallax } from './cockpitHud.js';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -364,22 +366,28 @@ export class UniverseEngine {
     stageEl,
     glCanvas,
     hudCanvas,
+    canopyEl,
     cosmology,
     anchors,
     onSelectObject,
     onHoverObject,
     onCursorSky,
+    onShipTelemetry,
+    onWarpChange,
     onFps,
   }) {
     this.stageEl = stageEl;
     this.glCanvas = glCanvas;
     this.hudCanvas = hudCanvas;
+    this.canopyEl = canopyEl || null;
     this.hudCtx = hudCanvas.getContext('2d');
     this.cosmo = cosmology;
     this.anchors = anchors || [];
     this.onSelectObject = onSelectObject;
     this.onHoverObject = onHoverObject;
     this.onCursorSky = onCursorSky;
+    this.onShipTelemetry = onShipTelemetry;
+    this.onWarpChange = onWarpChange;
     this.onFps = onFps;
 
     // Core visualization state
@@ -424,6 +432,26 @@ export class UniverseEngine {
     };
     this.autoRotate = true;
     this.cinemaPlaying = false;
+
+    // 6-DOF Starship Pilot Flight State
+    this.pilot = {
+      active: false,
+      canopyVisible: true,
+      pos: new THREE.Vector3(0, 8, 52),
+      quat: new THREE.Quaternion(),
+      vel: new THREE.Vector3(),
+      angVel: new THREE.Vector3(), // (pitch, yaw, roll) rad/s
+      throttleMul: 1.6,
+      warpFactor: 0,
+      wasWarping: false,
+      autopilot: null, // { obj, targetPos, standoff, phase }
+      keys: new Set(),
+      pointerLocked: false,
+      parallaxX: 0,
+      parallaxY: 0,
+      lastTelemetry: null,
+      lastTimeSync: 0,
+    };
 
     // 2D All-Sky Mollweide pan/zoom state
     this.sky2D = {
@@ -511,6 +539,8 @@ export class UniverseEngine {
     this.scene = new THREE.Scene();
 
     this.camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.05, 1600);
+    this.scene.add(this.camera);
+    this._initWarpStreaks();
     this._applyCamera();
 
     // Master containers
@@ -1401,7 +1431,18 @@ export class UniverseEngine {
     } else {
       this.glCanvas.style.opacity = '1';
       this._updateMorphTargets();
-      if (nextMode === 'cone') {
+      if (this.pilot.active) {
+        // Place ship on a breathtaking bridge approach facing the new 4-D structure!
+        this.pilot.vel.set(0, 0, 0);
+        this.pilot.autopilot = null;
+        if (nextMode === 'cone') {
+          this._pointShipAt(new THREE.Vector3(0, 14, 132), new THREE.Vector3(0, -4, 0));
+        } else if (nextMode === 'web') {
+          this._pointShipAt(new THREE.Vector3(16, 20, 88), new THREE.Vector3(0, 0, 0));
+        } else {
+          this._pointShipAt(new THREE.Vector3(-14, 7.5, 44), new THREE.Vector3(52, 0, 0));
+        }
+      } else if (nextMode === 'cone') {
         this.camTarget.pitch = 0.24;
         this.camTarget.radius = 158;
         this.camTarget.target.set(0, 0, 0);
@@ -1516,7 +1557,7 @@ export class UniverseEngine {
     if (this.cmbMesh) this.cmbMesh.visible = this.layers.cmb && this.mode === 'log';
     if (this.isochroneGroup) this.isochroneGroup.visible = this.layers.shells && this.mode === 'log';
     if (this.mwArmLinesGroup) this.mwArmLinesGroup.visible = this.layers.dso && this.mode === 'log';
-    if (this.wavefrontMesh) this.wavefrontMesh.visible = this.layers.shells && this.mode === 'log';
+    if (this.wavefrontMesh) this.wavefrontMesh.visible = this.layers.shells && this.mode === 'log' && !this.pilot.active;
 
     this.logRefGroup.visible = this.mode === 'log';
     this.coneRefGroup.visible = this.mode === 'cone';
@@ -1583,10 +1624,413 @@ export class UniverseEngine {
   }
 
   // --------------------------------------------------------------------------
+  // 3D RELATIVISTIC HYPERSPACE WARP-STREAK TUNNEL (ATTACHED TO SHIP CAMERA)
+  // --------------------------------------------------------------------------
+  _initWarpStreaks() {
+    const count = 320;
+    const positions = new Float32Array(count * 6);
+    const colors = new Float32Array(count * 6);
+    const seeds = [];
+    let s = 918273;
+    const rand = () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+
+    for (let i = 0; i < count; i++) {
+      const ang = rand() * Math.PI * 2;
+      const rad = 2.4 + Math.pow(rand(), 0.65) * 26.0;
+      const z = -2 - rand() * 88;
+      const speed = 0.75 + rand() * 0.9;
+      seeds.push({ x: Math.cos(ang) * rad, y: Math.sin(ang) * rad, z, speed, hue: rand() });
+
+      // Head (bright blue-white) & tail (theme cyan/gold fade)
+      const ci = i * 6;
+      colors[ci] = 0.85; colors[ci + 1] = 0.97; colors[ci + 2] = 1.0;
+      colors[ci + 3] = 0.08; colors[ci + 4] = 0.45; colors[ci + 5] = 0.85;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const mat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+
+    this.warpLines = new THREE.LineSegments(geo, mat);
+    this.warpLines.frustumCulled = false;
+    this.warpLines.renderOrder = 20;
+    this.warpSeeds = seeds;
+    this.camera.add(this.warpLines);
+  }
+
+  _updateWarpStreaks(dt, forwardSpeed, warpFactor) {
+    if (!this.warpLines) return;
+    const intensity = Math.max(0, Math.min(1, warpFactor * 0.95 + Math.max(0, (forwardSpeed - 6) / 36) * 0.45));
+    this.warpLines.visible = this.pilot.active && intensity > 0.02;
+    if (!this.warpLines.visible) return;
+
+    this.warpLines.material.opacity = Math.min(0.88, intensity * 0.85);
+    const posAttr = this.warpLines.geometry.attributes.position;
+    const arr = posAttr.array;
+    const streakLen = 1.2 + intensity * 16.5;
+    const travel = (24 + intensity * 165) * dt;
+
+    for (let i = 0; i < this.warpSeeds.length; i++) {
+      const st = this.warpSeeds[i];
+      st.z += travel * st.speed;
+      if (st.z > 2) st.z -= 90;
+      const idx = i * 6;
+      arr[idx] = st.x;
+      arr[idx + 1] = st.y;
+      arr[idx + 2] = st.z;
+      arr[idx + 3] = st.x * 1.02;
+      arr[idx + 4] = st.y * 1.02;
+      arr[idx + 5] = st.z - streakLen * st.speed;
+    }
+    posAttr.needsUpdate = true;
+  }
+
+  // --------------------------------------------------------------------------
+  // 6-DOF STARSHIP PILOT MODE CONTROLS & AUTOPILOT WARP
+  // --------------------------------------------------------------------------
+  _pointShipAt(posVec, lookTargetVec) {
+    this.pilot.pos.copy(posVec);
+    this.camera.position.copy(posVec);
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(lookTargetVec);
+    this.pilot.quat.copy(this.camera.quaternion);
+    this.camera.updateMatrixWorld();
+  }
+
+  setPilotMode(active) {
+    const next = Boolean(active);
+    if (next === this.pilot.active) return;
+
+    if (next) {
+      if (this.mode === 'sky') this.setMode('log');
+      this.autoRotate = false;
+      this.pilot.active = true;
+      this.pilot.vel.set(0, 0, 0);
+      this.pilot.angVel.set(0, 0, 0);
+      this.pilot.autopilot = null;
+      this.pilot.warpFactor = 0;
+      this.pilot.keys.clear();
+
+      // If camera is outside the Planck CMB sphere, swoop cleanly inside the Milky Way cruise corridor!
+      if (this.mode === 'log' && this.camera.position.length() > 96) {
+        const lookTarget = this.selectedObject
+          ? this.getLive3DPosition(this.selectedObject)
+          : new THREE.Vector3(52, 0, 0);
+        this._pointShipAt(new THREE.Vector3(-14, 7.5, 42), lookTarget);
+      } else if (this.mode === 'cone') {
+        this._pointShipAt(new THREE.Vector3(0, 14, 132), new THREE.Vector3(0, -4, 0));
+      } else {
+        this.pilot.pos.copy(this.camera.position);
+        this.pilot.quat.copy(this.camera.quaternion);
+        this.camera.position.copy(this.pilot.pos);
+        this.camera.quaternion.copy(this.pilot.quat);
+      }
+      this._syncLayerVisibility();
+    } else {
+      this.pilot.active = false;
+      this.pilot.autopilot = null;
+      this.pilot.keys.clear();
+      this.pilot.warpFactor = 0;
+      if (this.warpLines) this.warpLines.visible = false;
+      if (document.pointerLockElement === this.stageEl) {
+        document.exitPointerLock?.();
+      }
+      this.camera.fov = 46;
+      this.camera.updateProjectionMatrix();
+      this._syncLayerVisibility();
+      this.resetView();
+    }
+  }
+
+  warpToObject(obj) {
+    if (!obj) return;
+    this.selectedObject = obj;
+    if (!this.pilot.active) {
+      this.flyToObject(obj);
+      return;
+    }
+    const targetPos = this.getLive3DPosition(obj);
+    const dist = this.pilot.pos.distanceTo(targetPos);
+    const standoff = Math.max(4.5, Math.min(14, dist * 0.14));
+    this.pilot.autopilot = {
+      obj,
+      targetPos,
+      standoff,
+      startTime: performance.now(),
+    };
+    this.triggerPing(obj);
+    this.onWarpChange?.(true, obj);
+  }
+
+  cancelAutopilot() {
+    if (this.pilot.autopilot) {
+      this.pilot.autopilot = null;
+      this.onWarpChange?.(false, null);
+    }
+  }
+
+  togglePointerLock() {
+    if (!this.pilot.active) return;
+    if (document.pointerLockElement === this.stageEl) {
+      document.exitPointerLock?.();
+    } else {
+      this.stageEl.requestPointerLock?.();
+    }
+  }
+
+  _updatePilotFlight(dt, now) {
+    const p = this.pilot;
+    const keys = p.keys;
+
+    // 1. Check if manual thrust/steering interrupts Autopilot
+    const manualInput =
+      keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD') ||
+      keys.has('Space') || keys.has('KeyC') || keys.has('KeyQ') || keys.has('KeyE');
+    if (manualInput && p.autopilot) {
+      this.cancelAutopilot();
+    }
+
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(p.quat);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(p.quat);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(p.quat);
+
+    let wantWarp = false;
+    let forwardSpeed = 0;
+
+    if (p.autopilot) {
+      // Refresh target position dynamically in case of GPU morph
+      const targetPos = this.getLive3DPosition(p.autopilot.obj);
+      const toTarget = targetPos.clone().sub(p.pos);
+      const dist = toTarget.length();
+      const dir = dist > 0.001 ? toTarget.clone().divideScalar(dist) : forward.clone();
+
+      // Smoothly slew ship nose onto target
+      const lookMat = new THREE.Matrix4().lookAt(p.pos, targetPos, up);
+      const goalQuat = new THREE.Quaternion().setFromRotationMatrix(lookMat);
+      p.quat.slerp(goalQuat, 1 - Math.exp(-dt * 4.8));
+
+      const alignDot = forward.dot(dir);
+      const remaining = Math.max(0, dist - p.autopilot.standoff);
+
+      if (remaining < 0.85) {
+        p.vel.multiplyScalar(Math.exp(-dt * 7));
+        p.autopilot = null;
+        this.onWarpChange?.(false, null);
+      } else {
+        const cruise = Math.min(72, Math.max(7, remaining * 1.45));
+        const thrustScale = alignDot > 0.72 ? 1.0 : 0.25;
+        const desiredVel = dir.multiplyScalar(cruise * thrustScale);
+        p.vel.lerp(desiredVel, 1 - Math.exp(-dt * 3.8));
+        wantWarp = remaining > 14 && alignDot > 0.75;
+      }
+      p.pos.addScaledVector(p.vel, dt);
+      forwardSpeed = p.vel.dot(forward);
+    } else {
+      // Keyboard Pitch / Yaw / Roll inputs
+      const pitchInput = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
+      const yawInput = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0);
+      const rollInput = (keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyE') ? 1 : 0);
+
+      const rotAccel = 4.6;
+      p.angVel.x += pitchInput * 1.35 * rotAccel * dt;
+      p.angVel.y += yawInput * 1.35 * rotAccel * dt;
+      p.angVel.z += rollInput * 2.1 * rotAccel * dt;
+
+      // Smooth rotational damping
+      const angDamp = Math.exp(-dt * 6.5);
+      p.angVel.multiplyScalar(angDamp);
+
+      // Apply local quaternion rotation (true 6-DOF, zero gimbal lock!)
+      const dq = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(p.angVel.x * dt, p.angVel.y * dt, p.angVel.z * dt, 'YXZ')
+      );
+      p.quat.multiply(dq).normalize();
+
+      // Thrust vectors
+      const fwdIn = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+      const strafeIn = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+      const vertIn = (keys.has('Space') ? 1 : 0) - (keys.has('KeyC') || keys.has('ControlLeft') ? 1 : 0);
+      const boosting = keys.has('ShiftLeft') || keys.has('ShiftRight');
+
+      // Subtle automatic banking roll when strafing!
+      if (Math.abs(strafeIn) > 0.1) {
+        p.angVel.z += -strafeIn * 0.55 * dt;
+      }
+
+      wantWarp = boosting && (fwdIn >= 0);
+      const baseSpeed = 14.0 * p.throttleMul * (wantWarp ? 3.8 : 1.0);
+      const accel = new THREE.Vector3();
+      if (fwdIn !== 0) accel.addScaledVector(forward, fwdIn * baseSpeed);
+      else if (wantWarp) accel.addScaledVector(forward, baseSpeed * 0.85); // Holding Shift cruises forward in Hyperdrive!
+      if (strafeIn !== 0) accel.addScaledVector(right, strafeIn * baseSpeed * 0.65);
+      if (vertIn !== 0) accel.addScaledVector(up, vertIn * baseSpeed * 0.65);
+
+      const hasThrust = accel.lengthSq() > 0.001;
+      if (hasThrust) {
+        p.vel.lerp(accel, 1 - Math.exp(-dt * 4.2));
+      } else {
+        // Inertial fly-by-wire damping
+        p.vel.multiplyScalar(Math.exp(-dt * 3.8));
+      }
+
+      p.pos.addScaledVector(p.vel, dt);
+
+      // Keep starship inside the glowing Planck CMB Surface of Last Scattering (r <= 98.2 in 3D LOG!)
+      const maxR = this.mode === 'log' ? 98.2 : 175;
+      if (p.pos.length() > maxR) {
+        p.pos.setLength(maxR);
+        p.vel.multiplyScalar(0.45);
+      }
+
+      forwardSpeed = p.vel.dot(forward);
+    }
+
+    // Smooth Hyperdrive warp factor + Dynamic Relativistic FOV Stretch!
+    const targetWarp = wantWarp ? 1.0 : 0.0;
+    p.warpFactor += (targetWarp - p.warpFactor) * (1 - Math.exp(-dt * 4.5));
+    if (wantWarp !== p.wasWarping) {
+      p.wasWarping = wantWarp;
+      if (!p.autopilot) this.onWarpChange?.(wantWarp, null);
+    }
+
+    const targetFov = 46 + p.warpFactor * 23 + Math.min(6, Math.abs(forwardSpeed) * 0.12);
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-dt * 6));
+      this.camera.updateProjectionMatrix();
+    }
+
+    // Apply ship position & attitude (+ tiny hyperdrive micro-vibration!)
+    this.camera.position.copy(p.pos);
+    if (p.warpFactor > 0.2) {
+      const vib = p.warpFactor * 0.032;
+      this.camera.position.x += Math.sin(now * 0.053) * vib;
+      this.camera.position.y += Math.cos(now * 0.067) * vib;
+    }
+    this.camera.quaternion.copy(p.quat);
+    this.camera.updateMatrixWorld();
+
+    // Update 3D Warp Streaks
+    this._updateWarpStreaks(dt, forwardSpeed, p.warpFactor);
+
+    // Compute smooth cockpit canopy inertial parallax
+    const targetPx = Math.max(-18, Math.min(18, -p.angVel.y * 16 - p.vel.dot(right) * 0.35));
+    const targetPy = Math.max(-14, Math.min(14, p.angVel.x * 16 + p.vel.dot(up) * 0.35));
+    const pk = 1 - Math.exp(-dt * 8);
+    p.parallaxX += (targetPx - p.parallaxX) * pk;
+    p.parallaxY += (targetPy - p.parallaxY) * pk;
+
+    // Compute live 4-D Spacetime Telemetry from the ship's actual coordinates!
+    const shipDesc = this._describeShipPosition(p.pos);
+    const era = getCosmicEra(shipDesc.lookbackGyr, shipDesc.z);
+
+    // Physical speed conversion (handles 16-decade log scale cleanly!)
+    const sceneSpeed = p.vel.length();
+    let speedLabel = 'STATION-KEEP';
+    if (sceneSpeed > 0.08) {
+      let physLyPerSec = 0;
+      if (this.mode === 'log') {
+        const dLogPerUnit = 15.67 / SCENE_MAX_R;
+        physLyPerSec = Math.max(1e-5, shipDesc.comovingLy) * Math.LN10 * dLogPerUnit * sceneSpeed;
+      } else if (this.mode === 'web') {
+        physLyPerSec = sceneSpeed * WEB_MPC_PER_UNIT * MPC_TO_LY;
+      } else {
+        physLyPerSec = (sceneSpeed / (CONE_HALF_H * 2)) * this.cosmo.ageGyr * 1e9;
+      }
+      speedLabel = `${formatDistanceLy(physLyPerSec)}/s`;
+    }
+
+    // Galactic heading & pitch of ship nose
+    const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(p.quat);
+    let headingDeg = Math.atan2(-nose.z, nose.x) * RAD2DEG;
+    if (headingDeg < 0) headingDeg += 360;
+    const pitchDeg = Math.asin(Math.max(-1, Math.min(1, nose.y))) * RAD2DEG;
+    const euler = new THREE.Euler().setFromQuaternion(p.quat, 'YXZ');
+
+    // Camera-local vector to locked target (for off-screen steering chevron & heading diamond!)
+    let targetDirLocal = null;
+    let targetBearingDeg = null;
+    if (this.selectedObject) {
+      const tWorld = this.getLive3DPosition(this.selectedObject);
+      const delta = tWorld.clone().sub(p.pos);
+      if (delta.lengthSq() > 1e-4) {
+        const normWorld = delta.clone().normalize();
+        targetBearingDeg = ((Math.atan2(-normWorld.z, normWorld.x) * RAD2DEG) % 360 + 360) % 360;
+        const invQ = p.quat.clone().invert();
+        const localDir = normWorld.applyQuaternion(invQ);
+        targetDirLocal = [localDir.x, localDir.y, localDir.z];
+      }
+    }
+
+    const telemetry = {
+      headingDeg,
+      pitchDeg,
+      rollRad: euler.z,
+      rollVelDeg: p.angVel.z * RAD2DEG,
+      parallaxX: p.parallaxX,
+      parallaxY: p.parallaxY,
+      throttleMul: p.throttleMul,
+      warpFactor: p.warpFactor,
+      autopilot: Boolean(p.autopilot),
+      speedNorm: Math.min(1, sceneSpeed / 48),
+      speedLabel,
+      shipLookbackYr: shipDesc.lookbackYr,
+      shipComovingLy: shipDesc.comovingLy,
+      shipZ: shipDesc.z,
+      shipRecessionC: shipDesc.recessionVoverC,
+      lookbackFrac: Math.min(1, shipDesc.lookbackGyr / Math.max(1, this.cosmo.ageGyr)),
+      eraName: era.shortName,
+      targetDirLocal,
+      targetBearingDeg,
+    };
+
+    p.lastTelemetry = telemetry;
+    if (this.canopyEl) updateCanopyParallax(this.canopyEl, telemetry);
+
+    // Throttle external HUD / Timeline sync to ~15 Hz so DOM updates stay buttery smooth at 120 FPS!
+    if (now - p.lastTimeSync > 65) {
+      p.lastTimeSync = now;
+      this.onShipTelemetry?.(telemetry);
+    }
+  }
+
+  _describeShipPosition(pos) {
+    if (this.mode === 'cone') {
+      const frac = Math.max(0, Math.min(1, (CONE_HALF_H - pos.y) / (CONE_HALF_H * 2)));
+      const lbGyr = frac * this.cosmo.cmbLookbackGyr;
+      const z = lbGyr > 0.005 ? this.cosmo.zFromLookbackGyr(lbGyr) : 0;
+      return this.cosmo.describePoint({ z: z > 0.002 ? z : null, distLy: lbGyr * 1e9 });
+    }
+    if (this.mode === 'web') {
+      const mpc = pos.length() * WEB_MPC_PER_UNIT;
+      const distLy = mpc * MPC_TO_LY;
+      return this.cosmo.describePoint({ distLy });
+    }
+    // 3D Log-Sphere: exact inverse of logarithmic radius!
+    const r = Math.min(SCENE_MAX_R, pos.length());
+    const distLy = logRadiusToLy(r);
+    return this.cosmo.describePoint({ distLy });
+  }
+
+  // --------------------------------------------------------------------------
   // CAMERA NAVIGATION, FLY-TO & PINGS
   // --------------------------------------------------------------------------
   flyToObject(obj) {
     if (!obj) return;
+    if (this.pilot.active) {
+      this.warpToObject(obj);
+      return;
+    }
     this.selectedObject = obj;
     this.autoRotate = false;
 
@@ -1623,6 +2067,16 @@ export class UniverseEngine {
 
   flyToBookmark(bm) {
     if (!bm) return;
+    if (this.pilot.active) {
+      if (bm.targetId) {
+        const tgt = this.enrichedAnchors.find((a) => a.id === bm.targetId);
+        if (tgt) { this.warpToObject(tgt); return; }
+      }
+      const r = Math.max(6, Math.min(98, lyToLogRadius(bm.distLy || bm.lookbackYr)));
+      this.pilot.pos.set(0, r * 0.25, r * 0.96);
+      this.pilot.vel.set(0, 0, 0);
+      return;
+    }
     if (this.mode === 'sky') {
       this.sky2D.zoom = 1.0;
       this.sky2D.panX = 0;
@@ -1694,7 +2148,7 @@ export class UniverseEngine {
     const el = this.stageEl;
 
     el.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button, input, .feed-switchboard, .timeline-dock, .spectra-drawer, .map-hud-tr, .map-hud-tl')) return;
+      if (e.target.closest('button, input, .feed-switchboard, .timeline-dock, .spectra-drawer, .map-hud-tr, .map-hud-tl, .cockpit-bar')) return;
       dragging = true;
       panning = e.button === 2 || e.shiftKey;
       moved = false;
@@ -1709,6 +2163,14 @@ export class UniverseEngine {
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
 
+      // Pointer-Lock FPS steering in Pilot Mode!
+      if (this.pilot.active && document.pointerLockElement === el) {
+        this.cancelAutopilot();
+        this.pilot.angVel.y -= (e.movementX || 0) * 0.011;
+        this.pilot.angVel.x -= (e.movementY || 0) * 0.011;
+        return;
+      }
+
       if (dragging) {
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
@@ -1716,7 +2178,11 @@ export class UniverseEngine {
         lastY = e.clientY;
         if (Math.hypot(e.clientX - downX, e.clientY - downY) > 4) moved = true;
 
-        if (this.mode === 'sky') {
+        if (this.pilot.active) {
+          this.cancelAutopilot();
+          this.pilot.angVel.y -= dx * 0.014;
+          this.pilot.angVel.x -= dy * 0.014;
+        } else if (this.mode === 'sky') {
           this.sky2D.panX += dx;
           this.sky2D.panY += dy;
         } else if (panning) {
@@ -1749,11 +2215,36 @@ export class UniverseEngine {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
 
     el.addEventListener('wheel', (e) => {
-      if (e.target.closest('.feed-switchboard, .spectra-drawer, .timeline-dock')) return;
+      if (e.target.closest('.feed-switchboard, .spectra-drawer, .timeline-dock, .cockpit-bar')) return;
       e.preventDefault();
+      if (this.pilot.active) {
+        const step = e.deltaY < 0 ? 1.18 : 0.85;
+        this.pilot.throttleMul = Math.max(0.2, Math.min(12.0, this.pilot.throttleMul * step));
+        return;
+      }
       const factor = e.deltaY > 0 ? 1.12 : 0.89;
       this.zoomBy(factor);
     }, { passive: false });
+
+    // 6-DOF Starship keyboard state listeners
+    window.addEventListener('keydown', (e) => {
+      if (!this.pilot.active || e.target.matches('input, textarea')) return;
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        this.pilot.keys.add(e.code);
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+          e.preventDefault();
+        }
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      this.pilot.keys.delete(e.code);
+    });
+    window.addEventListener('blur', () => {
+      this.pilot.keys.clear();
+    });
+    document.addEventListener('pointerlockchange', () => {
+      this.pilot.pointerLocked = document.pointerLockElement === el;
+    });
   }
 
   _updateHoverAndCursor(sx, sy) {
@@ -1871,18 +2362,22 @@ export class UniverseEngine {
       }
 
       if (this.mode !== 'sky') {
-        // Gentle observatory auto-orbit
-        if (this.autoRotate) {
-          this.camTarget.yaw += dt * 0.085;
-        }
+        if (this.pilot.active) {
+          this._updatePilotFlight(dt, now);
+        } else {
+          // Gentle observatory auto-orbit
+          if (this.autoRotate) {
+            this.camTarget.yaw += dt * 0.085;
+          }
 
-        // Smooth camera damping
-        const k = 1 - Math.exp(-dt * 7.2);
-        this.cam.yaw += (this.camTarget.yaw - this.cam.yaw) * k;
-        this.cam.pitch += (this.camTarget.pitch - this.cam.pitch) * k;
-        this.cam.radius += (this.camTarget.radius - this.cam.radius) * k;
-        this.cam.target.lerp(this.camTarget.target, k);
-        this._applyCamera();
+          // Smooth camera damping
+          const k = 1 - Math.exp(-dt * 7.2);
+          this.cam.yaw += (this.camTarget.yaw - this.cam.yaw) * k;
+          this.cam.pitch += (this.camTarget.pitch - this.cam.pitch) * k;
+          this.cam.radius += (this.camTarget.radius - this.cam.radius) * k;
+          this.cam.target.lerp(this.camTarget.target, k);
+          this._applyCamera();
+        }
 
         // Smooth GPU morph weights
         const mk = 1 - Math.exp(-dt * 5.8);
@@ -2062,13 +2557,20 @@ export class UniverseEngine {
     }
 
     // 3. Draw tactical target-lock reticle & active locator pings
+    let selectedScreen = null;
     if (this.selectedObject) {
       const pos3 = this.getLive3DPosition(this.selectedObject);
       const sc = this._project3DToScreen(pos3);
+      selectedScreen = sc;
       if (sc) this._drawTargetReticle(ctx, sc.sx, sc.sy, theme, now);
     }
 
     this._drawActivePings(ctx, theme, now, (obj) => this._project3DToScreen(this.getLive3DPosition(obj)));
+
+    // 4. Holographic 6-DOF Starship Pilot Avionics Overlay
+    if (this.pilot.active && this.pilot.lastTelemetry) {
+      drawPilotAvionics(ctx, this.width, this.height, this.pilot.lastTelemetry, selectedScreen, this.selectedObject, now);
+    }
   }
 
   _drawLogShellLabels(ctx, theme) {

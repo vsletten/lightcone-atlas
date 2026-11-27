@@ -1,7 +1,8 @@
 // ============================================================================
-// LIGHTCONE // PROCEDURAL COSMOLOGICAL WEB AUDIO SYNTHESIZER (MUTED BY DEFAULT)
+// LIGHTCONE // PROCEDURAL COSMOLOGICAL & STARSHIP WEB AUDIO SYNTHESIZER
 // ============================================================================
-// Subtle observatory telemetry tones + redshift-shifted harmonic chimes!
+// Subtle observatory telemetry tones, redshift-shifted harmonic chimes, and
+// optional starship hyperdrive / autopilot audio cues (muted by default).
 
 class CosmicAudio {
   constructor() {
@@ -41,9 +42,9 @@ class CosmicAudio {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(Math.max(40, freq), now);
+    osc.frequency.setValueAtTime(Math.max(36, freq), now);
     if (freqEnd !== null) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(36, freqEnd), now + duration);
     }
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.012);
@@ -58,11 +59,6 @@ class CosmicAudio {
     this._tone(1040, 0.028, 'triangle', 0.028);
   }
 
-  /**
-   * Relativistic Redshift-Shifted Target Lock Chime:
-   * Local objects chime bright & crystalline; high-z cosmic dawn / CMB objects
-   * redshift smoothly down into deep, resonant sub-harmonics!
-   */
   playLock(z = 0) {
     const stretch = 1 / Math.pow(1 + Math.max(0, Math.min(20, z)), 0.32);
     const base = 660 * stretch;
@@ -74,21 +70,45 @@ class CosmicAudio {
     this.playLock(z);
   }
 
-  /**
-   * Deep-space pulsar / photon wavefront ping
-   */
   ping(z = 0) {
     const stretch = 1 / Math.pow(1 + Math.max(0, Math.min(20, z)), 0.28);
     this._tone(1280 * stretch, 0.42, 'sine', 0.05, 0, 920 * stretch);
     this._tone(2560 * stretch, 0.18, 'triangle', 0.016, 0.025, 1920 * stretch);
   }
 
-  /**
-   * Smooth spacetime projection morph whoosh
-   */
   morph() {
     this._tone(220, 0.32, 'sine', 0.032, 0, 440);
     this._tone(330, 0.28, 'triangle', 0.018, 0.04, 660);
+  }
+
+  /**
+   * Starship Hyperdrive / Warp Jump engage sweep
+   */
+  warpEngage() {
+    this._tone(68, 0.62, 'sawtooth', 0.028, 0, 210);
+    this._tone(136, 0.58, 'sine', 0.042, 0.02, 540);
+    this._tone(440, 0.36, 'triangle', 0.02, 0.08, 1220);
+  }
+
+  /**
+   * Starship Hyperdrive drop-out deceleration chime
+   */
+  warpDisengage() {
+    this._tone(320, 0.42, 'sine', 0.038, 0, 82);
+    this._tone(640, 0.28, 'triangle', 0.018, 0.02, 220);
+  }
+
+  /**
+   * Enter/Exit Cockpit Bridge power-up triad
+   */
+  cockpitToggle(entering) {
+    if (entering) {
+      this._tone(180, 0.16, 'sine', 0.035, 0, 260);
+      this._tone(360, 0.18, 'triangle', 0.025, 0.07, 520);
+      this._tone(720, 0.22, 'sine', 0.022, 0.14);
+    } else {
+      this._tone(520, 0.16, 'sine', 0.03, 0, 220);
+    }
   }
 }
 

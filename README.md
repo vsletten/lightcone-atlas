@@ -32,7 +32,12 @@ All 49,677 real celestial objects morph smoothly on the GPU between four distinc
 - **Live Multi-Wavelength Real Sky Survey Cutouts:** Streams real astronomical sky cutouts centered on any locked object's exact `(RA, Dec)` via **CDS Aladin HiPS2FITS** (`DSS2 Optical`, `2MASS NIR`, `AllWISE IR`, `Planck CMB`, selectable `5'`–`4°` FOV).
 - **Interactive FLRW Universe Sandbox:** Switch live between **Planck 2018 ΛCDM**, **SH0ES Hubble Tension ($H_0=73$)**, **Einstein–de Sitter ($\Omega_\Lambda=0$)**, and **Milne Empty** — or drag $H_0$, $\Omega_m$, and $\Omega_\Lambda$ sliders directly to watch the age of the universe, particle/event horizons, Hubble chart, $a(t)$ expansion curve, and 4-D Teardrop geometry update in real time!
 
-### 4. Celestial Target Dossiers, 4-D Spacetime Minimap & Diagnostic Charts
+### 4. 6-DOF Starship Pilot Mode & Millennium Falcon-Style Viewport Canopy (`✦ PILOT` / `P`)
+- **Free-Flight 6-DOF Starship Physics:** Fly freely like a video game through **3D Log-Cosmos**, **4-D Relativistic Lightcone**, or **3D Comoving Web** using `W/A/S/D` thrust & strafe, `Q/E` roll, `Space/C` vertical thrusters, `Drag` / `Arrows` / optional Pointer-Lock **`MOUSE LOOK` (`L`)** steering, `Scroll` throttle, and **`Shift` Hyperdrive** (with dynamic FOV stretch & 320 3D relativistic hyperspace star-streaks!).
+- **Millennium Falcon-Inspired Radial Viewport Canopy (`K` toggle):** Sleek curved dark-alloy radial dome frame with live inertial pitch/roll/thrust parallax — toggleable in one click (`CANOPY ON/OFF`) while keeping full holographic avionics active.
+- **Position-Coupled 4-D Avionics & Autopilot Warp (`⚡ WARP TO TARGET` / `G`):** Top Galactic longitude heading tape, roll-stabilized pitch ladder, off-screen target steering chevron, live physical velocity (`AU/s → Gly/s`), and a live **4-D Ship Chronometer** ticking smoothly backward through 13.8 billion years of cosmic history as you fly outward from Earth.
+
+### 5. Celestial Target Dossiers, 4-D Spacetime Minimap & Diagnostic Charts
 - Click any object in the 3D/2D viewport or search across all 49,677 objects to open its **Celestial Dossier** featuring an animated **4-D Lightcone Radar** (showing the photon's live path from emission to Earth), **"When This Light Departed"** Earth-history synchronicity, 6 relativistic FLRW telemetry readouts, and direct deep-links to **CDS SIMBAD / NASA NED / ESA Webb / LIGO GWOSC**.
 - **4 Switchable Cosmological Charts:** `HUBBLE` (highlighting the Angular-Diameter turnaround peak at $z \approx 1.6$), `SFR` (Madau-Dickinson Cosmic Noon + Planck Reionization H I fog), `a(t)` (past & future FLRW scale factor), and `CENSUS` (live 15-decade logarithmic catalog histogram).
 - **Observatory HUD:** Sliding & resizable sidebars, collapsible panels, vertical/horizontal splitters, 4 astrophysical themes (**Cosmos**, **JWST Gold**, **Emerald**, **Redshift**), optional redshift-shifted Web Audio SFX (`M`), CRT scanlines, URL state sync, and interactive CLI (`LIGHTCONE://CMD >`).
@@ -83,6 +88,7 @@ uv run --with requests --with numpy --with pillow --with astropy python3 scripts
 
 ## Keyboard Shortcuts & CLI
 
+- `P` — Toggle **6-DOF Starship Pilot Mode** (`WASD` Move, `Q/E` Roll, `Space/C` Up/Down, `Shift` Hyperdrive, `K` Toggle Falcon Canopy, `L` Pointer-Lock Mouse Look, `G` Autopilot Warp to Target)
 - `V` — Cycle 4-D Projection Mode (`3D LOG` → `4D CONE` → `WEB 3D` → `SKY 2D`)
 - `Space` — Play / Pause 4-D Powers-of-Ten Lightcone Cinema
 - `←` / `→` — Scrub backward / forward along the 4-D lookback-time axis
@@ -90,6 +96,7 @@ uv run --with requests --with numpy --with pillow --with astropy python3 scripts
 - `1`–`0` — Toggle astrophysical layers (`1` Stars, `2` MW & DSO, `3` Exoplanets, `4` Galaxies, `5` Quasars, `6` JWST High-z, `7` Multi-Messenger, `8` Planck CMB, `9` 4-D Shells, `0` Labels)
 - `H` — Toggle Focus (Cosmos-Only) mode · `[` / `]` — Slide left / right sidebar · `R` — Reset view · `M` — Toggle SFX · `F` — Fullscreen · `/` — Focus CLI (`Tab` autocomplete, `↑`/`↓` history) · `Esc` — Close Spectra Lab
 - **CLI Examples (`LIGHTCONE://CMD >`):**
+  - `pilot` · `canopy off` · `warp andromeda` · `warp jades` · `warp sgr`
   - `fly m87` · `fly jades` · `fly sgr` · `fly ton 618` · `fly voyager` · `fly gw170817` · `fly boot`
   - `mode cone` · `metric proper` · `metric comoving` · `mode web` · `mode sky` · `mode log`
   - `z 14.32` · `age 10.5` · `slice shell` · `slice cone` · `slice full` · `color redshift`
