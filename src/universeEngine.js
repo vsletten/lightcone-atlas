@@ -482,15 +482,20 @@ export class UniverseEngine {
     this.lastHitIndex = 0;
     this.lastHitPos = { x: -999, y: -999 };
 
-    // Runtime metrics
+    // Runtime metrics & adaptive GPU power state
     this.width = 1200;
     this.height = 760;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.glDpr = Math.min(window.devicePixelRatio || 1, 1.5);
     this.startTime = performance.now();
     this.lastFrameTime = this.startTime;
+    this.lastRenderTime = 0;
+    this.lastInteractTime = this.startTime;
     this.fpsFrames = 0;
     this.fpsLastCheck = this.startTime;
     this.paused = false;
+    this._rafId = null;
+    this._sky2DDirty = true;
 
     // Three.js scene groups & cloud references
     this.pointClouds = {};
@@ -530,9 +535,9 @@ export class UniverseEngine {
       canvas: this.glCanvas,
       antialias: true,
       alpha: true,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     });
-    this.renderer.setPixelRatio(this.dpr);
+    this.renderer.setPixelRatio(this.glDpr);
     this.renderer.setClearColor(0x02040a, 1);
     this.renderer.sortObjects = true;
 
@@ -838,6 +843,7 @@ export class UniverseEngine {
     if (!data || !Array.isArray(data.rows)) return;
     this.catalogs[type] = data;
     this._rebuildCatalogCloud(type);
+    this.markActivity();
   }
 
   _rebuildCatalogCloud(type) {
@@ -1021,6 +1027,7 @@ export class UniverseEngine {
       this.cmbMaterial.uniforms.uLIncreasesLeft.value = meta?.l_increases_left === false ? 0.0 : 1.0;
     }
     this.sky2D.cmbCacheKey = ''; // Force regenerate Mollweide CMB cache
+    this.markActivity();
   }
 
   // --------------------------------------------------------------------------
@@ -1424,6 +1431,7 @@ export class UniverseEngine {
   setMode(nextMode) {
     if (!['log', 'cone', 'web', 'sky'].includes(nextMode)) return;
     this.mode = nextMode;
+    this.markActivity();
 
     if (nextMode === 'sky') {
       this.glCanvas.style.opacity = '0';
@@ -1500,12 +1508,14 @@ export class UniverseEngine {
     this.sharedUniforms.uSliceGyr.value = this.activeLookbackYr / 1e9;
     this._updateWavefrontScale();
     this._updateConeSliceVisual();
+    this.markActivity();
   }
 
   setLayerEnabled(layerKey, enabled) {
     if (!(layerKey in this.layers)) return;
     this.layers[layerKey] = Boolean(enabled);
     this._syncLayerVisibility();
+    this.markActivity();
   }
 
   setAutoRotate(flag) {
@@ -2149,6 +2159,7 @@ export class UniverseEngine {
 
     el.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button, input, .feed-switchboard, .timeline-dock, .spectra-drawer, .map-hud-tr, .map-hud-tl, .cockpit-bar')) return;
+      this.markActivity();
       dragging = true;
       panning = e.button === 2 || e.shiftKey;
       moved = false;
@@ -2172,6 +2183,7 @@ export class UniverseEngine {
       }
 
       if (dragging) {
+        this.markActivity();
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
         lastX = e.clientX;
@@ -2217,6 +2229,7 @@ export class UniverseEngine {
     el.addEventListener('wheel', (e) => {
       if (e.target.closest('.feed-switchboard, .spectra-drawer, .timeline-dock, .cockpit-bar')) return;
       e.preventDefault();
+      this.markActivity();
       if (this.pilot.active) {
         const step = e.deltaY < 0 ? 1.18 : 0.85;
         this.pilot.throttleMul = Math.max(0.2, Math.min(12.0, this.pilot.throttleMul * step));
@@ -2315,8 +2328,9 @@ export class UniverseEngine {
     this.width = Math.max(100, Math.round(rect.width));
     this.height = Math.max(100, Math.round(rect.height));
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.glDpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
-    this.renderer.setPixelRatio(this.dpr);
+    this.renderer.setPixelRatio(this.glDpr);
     this.renderer.setSize(this.width, this.height, false);
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
@@ -2325,11 +2339,32 @@ export class UniverseEngine {
     this.hudCanvas.height = Math.round(this.height * this.dpr);
     this.hudCanvas.style.width = `${this.width}px`;
     this.hudCanvas.style.height = `${this.height}px`;
-    this.sharedUniforms.uPixelRatio.value = this.dpr;
+    this.sharedUniforms.uPixelRatio.value = this.glDpr;
+    this._sky2DDirty = true;
+  }
+
+  markActivity() {
+    this.lastInteractTime = performance.now();
+    this._sky2DDirty = true;
   }
 
   setPaused(flag) {
-    this.paused = Boolean(flag);
+    const next = Boolean(flag);
+    if (next === this.paused) return;
+    this.paused = next;
+    if (this.paused) {
+      if (this._rafId !== null) {
+        cancelAnimationFrame(this._rafId);
+        this._rafId = null;
+      }
+    } else {
+      this.lastFrameTime = performance.now();
+      this.lastRenderTime = 0;
+      this.fpsFrames = 0;
+      this.fpsLastCheck = this.lastFrameTime;
+      this._sky2DDirty = true;
+      this._startLoop();
+    }
   }
 
   _applyCamera() {
@@ -2344,17 +2379,55 @@ export class UniverseEngine {
   }
 
   _startLoop() {
+    if (this._rafId !== null || this.paused) return;
     const tick = (now) => {
-      requestAnimationFrame(tick);
-      if (this.paused) return;
+      if (this.paused) {
+        this._rafId = null;
+        return;
+      }
+      this._rafId = requestAnimationFrame(tick);
 
-      const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
+      // Adaptive GPU frame pacing (zero visual degradation, massive ProMotion/multi-window savings!)
+      const hasFocus = document.hasFocus();
+      const recentActivity = (now - this.lastInteractTime) < 1500;
+      const isAnimating =
+        this.pilot.active ||
+        this.pings.length > 0 ||
+        recentActivity ||
+        Math.abs(this.targetMorph.log - this.morphWeights.log) > 0.002 ||
+        Math.abs(this.targetMorph.coneCom - this.morphWeights.coneCom) > 0.002 ||
+        Math.abs(this.targetMorph.coneProp - this.morphWeights.coneProp) > 0.002 ||
+        Math.abs(this.targetMorph.web - this.morphWeights.web) > 0.002 ||
+        Math.abs(this.camTarget.yaw - this.cam.yaw) > 0.001 ||
+        Math.abs(this.camTarget.pitch - this.cam.pitch) > 0.001 ||
+        Math.abs(this.camTarget.radius - this.cam.radius) > 0.05;
+
+      // Sky 2D is static unless panning/zooming/pinging/scrubbing -> ~0% GPU when idle!
+      if (this.mode === 'sky' && !this._sky2DDirty && this.pings.length === 0) {
+        return;
+      }
+
+      let minFrameMs = 15.8; // Crisp 60 FPS cap when active/focused (avoids burning 120 FPS on ProMotion)
+      if (!hasFocus && !recentActivity) {
+        minFrameMs = 83; // ~12 FPS when unfocused behind another window or on second monitor
+      } else if (!isAnimating && !this.autoRotate) {
+        minFrameMs = 48; // ~20 FPS for gentle resting reticle pulse
+      } else if (!isAnimating && this.autoRotate) {
+        minFrameMs = 24; // ~40 FPS silky slow orbital drift
+      }
+
+      if (this.lastRenderTime > 0 && (now - this.lastRenderTime) < minFrameMs) {
+        return;
+      }
+
+      const dt = Math.min(0.08, Math.max(0.001, (now - this.lastFrameTime) / 1000));
       this.lastFrameTime = now;
+      this.lastRenderTime = now;
       this.sharedUniforms.uTime.value = (now - this.startTime) / 1000;
 
       // FPS counter
       this.fpsFrames++;
-      if (now - this.fpsLastCheck >= 600) {
+      if (now - this.fpsLastCheck >= 650) {
         const fps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLastCheck));
         this.onFps?.(fps);
         this.fpsFrames = 0;
@@ -2394,10 +2467,11 @@ export class UniverseEngine {
         this.renderer.render(this.scene, this.camera);
         this._render3DHudOverlay(now);
       } else {
+        this._sky2DDirty = false;
         this._renderSky2DMollweide(now);
       }
     };
-    requestAnimationFrame(tick);
+    this._rafId = requestAnimationFrame(tick);
   }
 
   // --------------------------------------------------------------------------

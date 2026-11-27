@@ -1194,14 +1194,33 @@ function bindUI() {
   });
 
   window.addEventListener('resize', () => handleResize());
-  document.addEventListener('visibilitychange', () => engine.setPaused(document.hidden));
 
-  // Animate the mini 4-D Spacetime Radar photon smoothly!
-  const radarLoop = (now) => {
-    if (!document.hidden) radarWidget.draw(now);
-    requestAnimationFrame(radarLoop);
+  // Animate the mini 4-D Spacetime Radar photon cleanly at 20 FPS (pauses when hidden/collapsed/unfocused!)
+  let radarRaf = null;
+  let lastRadarMs = 0;
+  const startRadar = () => {
+    if (radarRaf !== null || document.hidden) return;
+    const step = (now) => {
+      if (document.hidden) { radarRaf = null; return; }
+      radarRaf = requestAnimationFrame(step);
+      if (state.rightCollapsed) return;
+      const interval = document.hasFocus() ? 50 : 250;
+      if (now - lastRadarMs < interval) return;
+      lastRadarMs = now;
+      radarWidget.draw(now);
+    };
+    radarRaf = requestAnimationFrame(step);
   };
-  requestAnimationFrame(radarLoop);
+  const stopRadar = () => {
+    if (radarRaf !== null) { cancelAnimationFrame(radarRaf); radarRaf = null; }
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    engine.setPaused(document.hidden);
+    if (document.hidden) stopRadar();
+    else startRadar();
+  });
+  startRadar();
 }
 
 // ============================================================================
