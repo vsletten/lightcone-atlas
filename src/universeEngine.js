@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import {
+  LOG_SPAN_DECADES,
   MPC_TO_LY,
   SCENE_MAX_R,
   bvToRgb,
@@ -25,8 +26,9 @@ import {
   formatRedshift,
 } from './cosmology.js';
 import { getCosmicEra } from './data/cosmicHistory.js';
-import { generateMilkyWayStructure, generateSpiralArmPolylines } from './data/milkyWay.js';
+import { generateSpiralArmPolylines } from './data/milkyWay.js';
 import { drawPilotAvionics, updateCanopyParallax } from './cockpitHud.js';
+import { CelestialBodiesManager, SOLAR_BODY_SPECS } from './celestialBodies.js';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -140,12 +142,12 @@ const COSMIC_POINT_FRAG = /* glsl */ `
     float r2 = dot(uv, uv);
     if (r2 > 0.25) discard;
 
-    // Crisp astronomical Airy-like core + soft luminous halo
-    float core = exp(-r2 * 24.0);
-    float halo = exp(-r2 * 6.5) * 0.68;
+    // Crisp natural astronomical pinpoint core + delicate optical Airy halo
+    float core = exp(-r2 * 34.0);
+    float halo = exp(-r2 * 8.5) * 0.46;
     float intensity = core + halo;
 
-    vec3 col = vColor * (0.85 + core * 0.85) + vec3(core * 0.35);
+    vec3 col = vColor * (0.90 + core * 0.90) + vec3(core * 0.42);
     float alpha = clamp(intensity * vAlpha * uOpacity * (1.0 + vWaveBoost * 0.35), 0.0, 1.0);
     gl_FragColor = vec4(col, alpha);
   }
@@ -176,6 +178,7 @@ const CMB_SPHERE_FRAG = /* glsl */ `
   uniform float uLIncreasesLeft; // 1.0 if x=0 is l=+180 -> x=0.5 is l=0 -> x=1 is l=-180
   uniform vec3 uThemeAccent;
   uniform vec3 uThemeSecondary;
+  uniform float uCamDist;
   uniform float uTime;
 
   varying vec3 vLocalDir;
@@ -233,16 +236,12 @@ const CMB_SPHERE_FRAG = /* glsl */ `
       : fract(0.5 + l / (2.0 * PI));
     float v = 0.5 + b / PI;
 
-    float dt = 0.5;
-    if (uHasTex > 0.5) {
-      dt = texture2D(uCmbTex, vec2(u, v)).r;
-    } else {
-      // Smooth procedural CMB fallback only while texture loads
-      dt = 0.5 + 0.18 * sin(l * 7.0 + b * 5.0) * cos(l * 11.0 - b * 9.0);
-    }
+    // Only render verified ESA Planck PR3 (2018) CMB data — zero procedural fallback!
+    if (uHasTex < 0.5) discard;
+    float dt = texture2D(uCmbTex, vec2(u, v)).r;
 
     // Gentle contrast curve centered at 0.5
-    float ct = clamp(0.5 + (dt - 0.5) * 1.22, 0.0, 1.0);
+    float ct = clamp(0.5 + (dt - 0.5) * 1.18, 0.0, 1.0);
     vec3 col = planckPalette(ct);
     if (uPalette > 0.5 && uPalette < 1.5) col = phosphorPalette(ct);
     else if (uPalette >= 1.5) col = thermalPalette(ct);
@@ -252,18 +251,20 @@ const CMB_SPHERE_FRAG = /* glsl */ `
     float bDeg = b * 180.0 / PI;
     float gL = abs(fract(lDeg / 30.0 + 0.5) - 0.5) * 30.0;
     float gB = abs(fract(bDeg / 30.0 + 0.5) - 0.5) * 30.0;
-    float gridLine = max(smoothstep(0.42, 0.0, gL), smoothstep(0.42, 0.0, gB));
-    col = mix(col, uThemeAccent, gridLine * 0.18);
+    float gridLine = max(smoothstep(0.38, 0.0, gL), smoothstep(0.38, 0.0, gB));
+    col = mix(col, uThemeAccent, gridLine * 0.14);
 
-    // Fresnel limb boost: delicate interior so galaxies shine through, luminous plasma rim!
+    // Distance-aware real outer-space atmosphere:
+    // Deep inside Solar System/Milky Way (uCamDist < 75), dim CMB interior so outer space is
+    // genuinely velvet-black & star-studded; when viewing cosmological scales, show glowing CMB horizon!
+    float deepSpaceFade = smoothstep(26.0, 118.0, uCamDist);
     float ndv = abs(dot(normalize(vWorldNormal), normalize(vViewDir)));
-    float fresnel = pow(1.0 - clamp(ndv, 0.0, 1.0), 1.65);
-    float alpha = uOpacity * (0.20 + 0.62 * fresnel);
+    float fresnel = pow(1.0 - clamp(ndv, 0.0, 1.0), 1.8);
+    float baseInterior = mix(0.025, 0.12, deepSpaceFade);
+    float limbBoost = mix(0.08, 0.56, deepSpaceFade);
+    float alpha = uOpacity * (baseInterior + limbBoost * fresnel);
 
-    // Subtle primordial acoustic shimmer
-    col *= (0.96 + 0.04 * sin(uTime * 0.6 + dt * 12.0));
-
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.72));
   }
 `;
 
@@ -516,11 +517,12 @@ export class UniverseEngine {
 
     this._initThree();
     this._buildAnchorRecords();
-    this._buildMilkyWayCloud();
     this._buildLogReferenceScene();
     this._buildLightconeScene();
     this._buildWebReferenceScene();
     this._buildAnchorCloud();
+    this.bodies = new CelestialBodiesManager(this.rootGroup, (obj) => this.getLive3DPosition(obj));
+    this.bodies.initFromAnchors(this.enrichedAnchors);
     this._bindInteractions();
     this.resize();
     this.syncThemeColors();
@@ -528,7 +530,7 @@ export class UniverseEngine {
   }
 
   // --------------------------------------------------------------------------
-  // THREE.JS INITIALIZATION
+  // THREE.JS INITIALIZATION (PURE EMPIRICAL DATA — ZERO DECORATIVE STARS)
   // --------------------------------------------------------------------------
   _initThree() {
     this.renderer = new THREE.WebGLRenderer({
@@ -538,12 +540,12 @@ export class UniverseEngine {
       powerPreference: 'default',
     });
     this.renderer.setPixelRatio(this.glDpr);
-    this.renderer.setClearColor(0x02040a, 1);
+    this.renderer.setClearColor(0x010206, 1);
     this.renderer.sortObjects = true;
 
     this.scene = new THREE.Scene();
 
-    this.camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.05, 1600);
+    this.camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.02, 1600);
     this.scene.add(this.camera);
     this._initWarpStreaks();
     this._applyCamera();
@@ -556,35 +558,6 @@ export class UniverseEngine {
     this.coneRefGroup = new THREE.Group();
     this.webRefGroup = new THREE.Group();
     this.rootGroup.add(this.logRefGroup, this.coneRefGroup, this.webRefGroup);
-
-    // Subtle background deep-field dust stars far behind everything
-    const bgCount = 1200;
-    const bgPos = new Float32Array(bgCount * 3);
-    let seed = 42017;
-    const rand = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    for (let i = 0; i < bgCount; i++) {
-      const u = rand() * 2 - 1;
-      const phi = rand() * Math.PI * 2;
-      const r = 520 + rand() * 140;
-      const s = Math.sqrt(1 - u * u);
-      bgPos[i * 3] = r * s * Math.cos(phi);
-      bgPos[i * 3 + 1] = r * u;
-      bgPos[i * 3 + 2] = r * s * Math.sin(phi);
-    }
-    const bgGeo = new THREE.BufferGeometry();
-    bgGeo.setAttribute('position', new THREE.BufferAttribute(bgPos, 3));
-    const bgMat = new THREE.PointsMaterial({
-      color: 0x6a8cb5,
-      size: 1.15,
-      sizeAttenuation: false,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    });
-    this.scene.add(new THREE.Points(bgGeo, bgMat));
   }
 
   // --------------------------------------------------------------------------
@@ -758,60 +731,12 @@ export class UniverseEngine {
     return pts;
   }
 
-  // --------------------------------------------------------------------------
-  // MILKY WAY VOLUMETRIC VLBA STRUCTURE CLOUD + SPIRAL ARM SPLINES
-  // --------------------------------------------------------------------------
-  _buildMilkyWayCloud() {
-    const mw = generateMilkyWayStructure(6200);
-    const n = mw.lDeg.length;
-    const eraCol = hexToRgb01('#38bdf8');
-    const zCol = redshiftToRgb(0.00001);
-
-    this._createMorphedCloud({
-      key: 'milkyWay',
-      count: n,
-      pointScale: 1.05,
-      opacity: 0.62,
-      fillItem: (i) => {
-        const l = mw.lDeg[i];
-        const b = mw.bDeg[i];
-        const distLy = mw.distLy[i];
-        const unit = galacticDegToThreeUnit(l, b, this.coordFrame);
-        const rLog = lyToLogRadius(distLy);
-        const posLog = [unit[0] * rLog, unit[1] * rLog, unit[2] * rLog];
-
-        // Milky Way sits right at the apex of the cosmological lightcone (t_LB ~ 0.00005 Gyr)
-        const rCone = 0.55 + (distLy / 65000) * 1.1;
-        const az = Math.atan2(-unit[2], unit[0]);
-        const yCone = CONE_HALF_H - 0.15 - (distLy / 65000) * 0.4;
-        const posCone = [rCone * Math.cos(az), yCone, -rCone * Math.sin(az)];
-
-        const rWeb = (distLy / MPC_TO_LY) / WEB_MPC_PER_UNIT;
-        const posWeb = [unit[0] * rWeb, unit[1] * rWeb, unit[2] * rWeb];
-
-        return {
-          posLog,
-          posConeCom: posCone,
-          posConeProp: posCone,
-          posWeb,
-          colNat: [mw.r[i], mw.g[i], mw.b[i]],
-          colZ: zCol,
-          colEpoch: eraCol,
-          size: mw.size[i] * 2.1,
-          lookbackYr: distLy,
-          lookbackGyr: distLy / 1e9,
-          webVis: 0.55,
-        };
-      },
-    });
-  }
-
   _buildAnchorCloud() {
     const list = this.enrichedAnchors;
     this._createMorphedCloud({
       key: 'anchors',
       count: list.length,
-      pointScale: 1.55,
+      pointScale: 1.4,
       opacity: 1.0,
       fillItem: (i) => {
         const a = list[i];
@@ -819,6 +744,8 @@ export class UniverseEngine {
         const colZ = redshiftToRgb(a.desc.z);
         const colEpoch = hexToRgb01(a.era?.color || '#00e5ff');
         const webVis = a.desc.comovingMpc > 0.2 && a.desc.comovingMpc < 2800 ? 1.0 : 0.35;
+        // Real 3D NASA planetary globes replace flat colored point-dots in 3D LOG mode!
+        const has3DGlobe = Boolean(SOLAR_BODY_SPECS[a.id]);
         return {
           posLog: a.posLog,
           posConeCom: a.posConeCom,
@@ -827,7 +754,7 @@ export class UniverseEngine {
           colNat,
           colZ,
           colEpoch,
-          size: a.featured ? 5.8 : 4.2,
+          size: has3DGlobe ? 0.01 : (a.featured ? 4.8 : 3.5),
           lookbackYr: a.desc.lookbackYr,
           lookbackGyr: a.desc.lookbackGyr,
           webVis,
@@ -856,14 +783,18 @@ export class UniverseEngine {
       this._createMorphedCloud({
         key: 'stars',
         count: rows.length,
-        pointScale: 0.92,
-        opacity: 0.92,
+        pointScale: 0.78,
+        opacity: 0.94,
         fillItem: (i) => {
           const [ra, dec, distLy, absmag, ci] = rows[i];
           const p = this._computeAll4DPositions(ra, dec, distLy, 0);
           const colNat = bvToRgb(ci);
           const colZ = redshiftToRgb(0);
-          const magBoost = Math.max(0.8, Math.min(3.8, (8.5 - (absmag ?? 4)) * 0.28 + 1.1));
+          // Natural astronomical magnitude contrast: crisp fine pinpoints for faint stars, luminous jewels for supergiants!
+          const m = Number.isFinite(absmag) ? absmag : 4.5;
+          const magBoost = m < 0
+            ? Math.min(3.8, 2.2 + (-m) * 0.26)
+            : Math.max(0.75, 2.1 - m * 0.14);
           return {
             posLog: p.posLog,
             posConeCom: p.posConeCom,
@@ -1045,11 +976,12 @@ export class UniverseEngine {
       uniforms: {
         uCmbTex: { value: null },
         uHasTex: { value: 0.0 },
-        uOpacity: { value: 0.88 },
+        uOpacity: { value: 0.78 },
         uPalette: { value: this.cmbPalette },
         uLIncreasesLeft: { value: 1.0 },
         uThemeAccent: { value: new THREE.Color('#00e5ff') },
         uThemeSecondary: { value: new THREE.Color('#f5b841') },
+        uCamDist: { value: 236.0 },
         uTime: this.sharedUniforms.uTime,
       },
       transparent: true,
@@ -1064,14 +996,15 @@ export class UniverseEngine {
     // 2. Nested Lookback-Time Isochrone Rings (Equatorial + Meridian geodesic circles)
     this.isochroneGroup = new THREE.Group();
     const shellDefs = [
-      { ly: 1, label: '1 ly', opacity: 0.14 },
-      { ly: 1e3, label: '1 kly', opacity: 0.15 },
-      { ly: 1e5, label: '100 kly', opacity: 0.22 },
-      { ly: 1e7, label: '10 Mly', opacity: 0.18 },
-      { ly: 5e8, label: '500 Mly', opacity: 0.18 },
-      { ly: 1e10, label: '10 Gly', opacity: 0.20 },
-      { ly: 3.35e10, label: 'Cosmic Dawn', opacity: 0.24 },
-      { ly: 4.57e10, label: 'CMB', opacity: 0.34 },
+      { ly: 1.58125e-5, label: '1 AU', opacity: 0.14 },
+      { ly: 1, label: '1 ly', opacity: 0.12 },
+      { ly: 1e3, label: '1 kly', opacity: 0.13 },
+      { ly: 1e5, label: '100 kly', opacity: 0.18 },
+      { ly: 1e7, label: '10 Mly', opacity: 0.15 },
+      { ly: 5e8, label: '500 Mly', opacity: 0.15 },
+      { ly: 1e10, label: '10 Gly', opacity: 0.17 },
+      { ly: 3.35e10, label: 'Cosmic Dawn', opacity: 0.20 },
+      { ly: 4.57e10, label: 'CMB', opacity: 0.30 },
     ];
     for (const s of shellDefs) {
       const r = lyToLogRadius(s.ly);
@@ -1118,7 +1051,7 @@ export class UniverseEngine {
       const mat = new THREE.LineBasicMaterial({
         color: new THREE.Color(arm.color),
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.18,
         depthWrite: false,
       });
       this.mwArmLinesGroup.add(new THREE.Line(geo, mat));
@@ -1152,12 +1085,6 @@ export class UniverseEngine {
     this.wavefrontMesh = new THREE.Mesh(wfGeo, this.wavefrontMat);
     this.wavefrontMesh.renderOrder = 10;
     this.logRefGroup.add(this.wavefrontMesh);
-
-    // 5. Glowing Earth / Observer Origin Beacon at (0, 0, 0)
-    const earthGeo = new THREE.SphereGeometry(0.52, 20, 14);
-    const earthMat = new THREE.MeshBasicMaterial({ color: 0x00ff9c });
-    this.earthBeacon = new THREE.Mesh(earthGeo, earthMat);
-    this.logRefGroup.add(this.earthBeacon);
 
     this._updateWavefrontScale();
   }
@@ -1534,8 +1461,8 @@ export class UniverseEngine {
 
   _rebuildAllPositions() {
     this._buildAnchorRecords();
-    this._buildMilkyWayCloud();
     this._buildAnchorCloud();
+    this.bodies?.refreshAnchors(this.enrichedAnchors);
     for (const key of ['stars', 'dso', 'exoplanets', 'galaxies', 'quasars']) {
       if (this.catalogs[key]) this._rebuildCatalogCloud(key);
     }
@@ -1558,7 +1485,6 @@ export class UniverseEngine {
 
   _syncLayerVisibility() {
     if (this.pointClouds.stars) this.pointClouds.stars.visible = this.layers.stars;
-    if (this.pointClouds.milkyWay) this.pointClouds.milkyWay.visible = this.layers.dso;
     if (this.pointClouds.dso) this.pointClouds.dso.visible = this.layers.dso;
     if (this.pointClouds.exoplanets) this.pointClouds.exoplanets.visible = this.layers.exoplanets;
     if (this.pointClouds.galaxies) this.pointClouds.galaxies.visible = this.layers.galaxies;
@@ -1566,7 +1492,7 @@ export class UniverseEngine {
 
     if (this.cmbMesh) this.cmbMesh.visible = this.layers.cmb && this.mode === 'log';
     if (this.isochroneGroup) this.isochroneGroup.visible = this.layers.shells && this.mode === 'log';
-    if (this.mwArmLinesGroup) this.mwArmLinesGroup.visible = this.layers.dso && this.mode === 'log';
+    if (this.mwArmLinesGroup) this.mwArmLinesGroup.visible = this.layers.shells && this.mode === 'log';
     if (this.wavefrontMesh) this.wavefrontMesh.visible = this.layers.shells && this.mode === 'log' && !this.pilot.active;
 
     this.logRefGroup.visible = this.mode === 'log';
@@ -1772,10 +1698,17 @@ export class UniverseEngine {
     }
     const targetPos = this.getLive3DPosition(obj);
     const dist = this.pilot.pos.distanceTo(targetPos);
-    const standoff = Math.max(4.5, Math.min(14, dist * 0.14));
+    const closeUp = this.bodies?.getCloseUpDistance(obj.id);
+    const standoff = closeUp !== null && closeUp !== undefined
+      ? closeUp
+      : Math.max(4.5, Math.min(14, dist * 0.14));
+    const approachPos = this.mode === 'log'
+      ? this.bodies?.getSunlitApproachPos(obj.id, standoff)
+      : null;
     this.pilot.autopilot = {
       obj,
       targetPos,
+      approachPos,
       standoff,
       startTime: performance.now(),
     };
@@ -1821,28 +1754,37 @@ export class UniverseEngine {
     if (p.autopilot) {
       // Refresh target position dynamically in case of GPU morph
       const targetPos = this.getLive3DPosition(p.autopilot.obj);
-      const toTarget = targetPos.clone().sub(p.pos);
-      const dist = toTarget.length();
-      const dir = dist > 0.001 ? toTarget.clone().divideScalar(dist) : forward.clone();
+      const destPos = p.autopilot.approachPos || targetPos;
+      const toDest = destPos.clone().sub(p.pos);
+      const dist = toDest.length();
+      const dir = dist > 0.001 ? toDest.clone().divideScalar(dist) : forward.clone();
 
-      // Smoothly slew ship nose onto target
-      const lookMat = new THREE.Matrix4().lookAt(p.pos, targetPos, up);
+      // Smoothly slew ship nose toward destination, pivoting cleanly onto the planet itself during final approach!
+      const lookTarget = (p.autopilot.approachPos && dist < p.autopilot.standoff * 1.65)
+        ? targetPos
+        : destPos;
+      const lookMat = new THREE.Matrix4().lookAt(p.pos, lookTarget, up);
       const goalQuat = new THREE.Quaternion().setFromRotationMatrix(lookMat);
       p.quat.slerp(goalQuat, 1 - Math.exp(-dt * 4.8));
 
       const alignDot = forward.dot(dir);
-      const remaining = Math.max(0, dist - p.autopilot.standoff);
+      const remaining = p.autopilot.approachPos
+        ? dist
+        : Math.max(0, dist - p.autopilot.standoff);
 
       if (remaining < 0.85) {
-        p.vel.multiplyScalar(Math.exp(-dt * 7));
+        p.vel.set(0, 0, 0);
+        // Aim dead-center at the planet's sunlit hemisphere with level horizon!
+        const finalLook = new THREE.Matrix4().lookAt(p.pos, targetPos, new THREE.Vector3(0, 1, 0));
+        p.quat.copy(new THREE.Quaternion().setFromRotationMatrix(finalLook));
         p.autopilot = null;
         this.onWarpChange?.(false, null);
       } else {
-        const cruise = Math.min(72, Math.max(7, remaining * 1.45));
-        const thrustScale = alignDot > 0.72 ? 1.0 : 0.25;
+        const cruise = Math.min(72, Math.max(7, remaining * 1.6));
+        const thrustScale = p.autopilot.approachPos ? 1.0 : (alignDot > 0.72 ? 1.0 : 0.25);
         const desiredVel = dir.multiplyScalar(cruise * thrustScale);
-        p.vel.lerp(desiredVel, 1 - Math.exp(-dt * 3.8));
-        wantWarp = remaining > 14 && alignDot > 0.75;
+        p.vel.lerp(desiredVel, 1 - Math.exp(-dt * 4.2));
+        wantWarp = remaining > 14 && alignDot > 0.72;
       }
       p.pos.addScaledVector(p.vel, dt);
       forwardSpeed = p.vel.dot(forward);
@@ -1950,8 +1892,8 @@ export class UniverseEngine {
     if (sceneSpeed > 0.08) {
       let physLyPerSec = 0;
       if (this.mode === 'log') {
-        const dLogPerUnit = 15.67 / SCENE_MAX_R;
-        physLyPerSec = Math.max(1e-5, shipDesc.comovingLy) * Math.LN10 * dLogPerUnit * sceneSpeed;
+        const dLogPerUnit = LOG_SPAN_DECADES / SCENE_MAX_R;
+        physLyPerSec = Math.max(1e-8, shipDesc.comovingLy) * Math.LN10 * dLogPerUnit * sceneSpeed;
       } else if (this.mode === 'web') {
         physLyPerSec = sceneSpeed * WEB_MPC_PER_UNIT * MPC_TO_LY;
       } else {
@@ -2055,13 +1997,31 @@ export class UniverseEngine {
     }
 
     const pos = this.getLive3DPosition(obj);
+    const closeUp = this.bodies?.getCloseUpDistance(obj.id);
     if (this.mode === 'log') {
-      const r = pos.length();
-      // Frame the object nicely from slightly outside its radial shell!
-      this.camTarget.target.copy(pos.clone().multiplyScalar(0.35));
-      this.camTarget.yaw = Math.atan2(pos.x, pos.z) + 0.35;
-      this.camTarget.pitch = Math.max(-1.1, Math.min(1.1, Math.asin(Math.max(-1, Math.min(1, pos.y / Math.max(1, r)))) + 0.22));
-      this.camTarget.radius = Math.max(8, Math.min(220, r * 1.45 + 16));
+      if (closeUp !== null && closeUp !== undefined) {
+        // Heroic close-up orbit around real 3D NASA planet/Moon or Hubble/JWST/EHT observatory plate!
+        this.camTarget.target.copy(pos);
+        // Aim from sunlit side for Solar System worlds!
+        const sunObj = this.enrichedAnchors.find((a) => a.id === 'sun');
+        const sunPos = sunObj ? this.getLive3DPosition(sunObj) : new THREE.Vector3(17, 0, 0);
+        const toSun = sunPos.clone().sub(pos);
+        if (obj.id !== 'sun' && toSun.lengthSq() > 0.01 && SOLAR_BODY_SPECS[obj.id]) {
+          this.camTarget.yaw = Math.atan2(toSun.x, toSun.z) + 0.58;
+          this.camTarget.pitch = 0.24;
+        } else {
+          this.camTarget.yaw = Math.atan2(pos.x, pos.z) + 0.42;
+          this.camTarget.pitch = 0.24;
+        }
+        this.camTarget.radius = closeUp;
+      } else {
+        const r = pos.length();
+        // Frame non-globe distant landmark cleanly
+        this.camTarget.target.copy(pos.clone().multiplyScalar(0.45));
+        this.camTarget.yaw = Math.atan2(pos.x, pos.z) + 0.35;
+        this.camTarget.pitch = Math.max(-1.1, Math.min(1.1, Math.asin(Math.max(-1, Math.min(1, pos.y / Math.max(1, r)))) + 0.22));
+        this.camTarget.radius = Math.max(8, Math.min(220, r * 1.15 + 14));
+      }
     } else if (this.mode === 'cone') {
       this.camTarget.target.set(0, pos.y * 0.65, 0);
       this.camTarget.yaw = Math.atan2(pos.x, pos.z) + 0.45;
@@ -2069,9 +2029,10 @@ export class UniverseEngine {
       this.camTarget.radius = Math.max(58, Math.min(175, Math.hypot(pos.x, pos.z) * 2.1 + 52));
     } else if (this.mode === 'web') {
       this.camTarget.target.copy(pos);
-      this.camTarget.radius = Math.max(18, Math.min(160, pos.length() * 0.8 + 26));
+      this.camTarget.radius = closeUp ? Math.max(8, closeUp * 1.35) : Math.max(18, Math.min(160, pos.length() * 0.8 + 26));
     }
 
+    this.markActivity();
     this.triggerPing(obj);
   }
 
@@ -2130,11 +2091,12 @@ export class UniverseEngine {
   }
 
   zoomBy(factor) {
+    this.markActivity();
     if (this.mode === 'sky') {
       this.sky2D.zoom = Math.max(0.85, Math.min(14, this.sky2D.zoom / factor));
       return;
     }
-    this.camTarget.radius = Math.max(3.5, Math.min(340, this.camTarget.radius * factor));
+    this.camTarget.radius = Math.max(0.85, Math.min(340, this.camTarget.radius * factor));
   }
 
   triggerPing(obj) {
@@ -2305,13 +2267,13 @@ export class UniverseEngine {
   }
 
   _findHits(sx, sy, radiusPx) {
-    const r2 = radiusPx * radiusPx;
     const matches = [];
     for (const pt of this.pickablePoints) {
       const dx = pt.sx - sx;
       const dy = pt.sy - sy;
       const d2 = dx * dx + dy * dy;
-      if (d2 <= r2) {
+      const effR = Math.max(radiusPx, pt.hitRadius || 0);
+      if (d2 <= effR * effR) {
         matches.push({ obj: pt.obj, d2: d2 - (pt.obj.featured ? 18 : 0) });
       }
     }
@@ -2407,13 +2369,14 @@ export class UniverseEngine {
         return;
       }
 
+      const nearPlanets = this.mode === 'log' && this.camera.position.length() < 48;
       let minFrameMs = 15.8; // Crisp 60 FPS cap when active/focused (avoids burning 120 FPS on ProMotion)
       if (!hasFocus && !recentActivity) {
         minFrameMs = 83; // ~12 FPS when unfocused behind another window or on second monitor
-      } else if (!isAnimating && !this.autoRotate) {
+      } else if (!isAnimating && !this.autoRotate && !nearPlanets) {
         minFrameMs = 48; // ~20 FPS for gentle resting reticle pulse
-      } else if (!isAnimating && this.autoRotate) {
-        minFrameMs = 24; // ~40 FPS silky slow orbital drift
+      } else if (!isAnimating && (this.autoRotate || nearPlanets)) {
+        minFrameMs = 24; // ~40 FPS silky slow orbital drift or close-up spinning planet globes
       }
 
       if (this.lastRenderTime > 0 && (now - this.lastRenderTime) < minFrameMs) {
@@ -2463,6 +2426,17 @@ export class UniverseEngine {
         this.sharedUniforms.uWConeCom.value = this.morphWeights.coneCom;
         this.sharedUniforms.uWConeProp.value = this.morphWeights.coneProp;
         this.sharedUniforms.uWWeb.value = this.morphWeights.web;
+
+        // Keep CMB depth fade & 3D NASA planets + observatory DSO plates synced every frame!
+        if (this.cmbMaterial?.uniforms?.uCamDist) {
+          this.cmbMaterial.uniforms.uCamDist.value = this.camera.position.length();
+        }
+        this.bodies?.update(dt, this.camera, {
+          mode: this.mode,
+          layers: this.layers,
+          selectedId: this.selectedObject?.id || null,
+          isInSliceFn: (yr) => this._isInActiveTimeSlice(yr),
+        });
 
         this.renderer.render(this.scene, this.camera);
         this._render3DHudOverlay(now);
@@ -2541,11 +2515,13 @@ export class UniverseEngine {
       this._drawWebScaleLabels(ctx, theme);
     }
 
-    // Milky Way VLBA spiral arm labels when inspecting galactic scale
-    if (this.mode === 'log' && this.layers.dso && this.layers.labels && this.cam.radius < 120 && this.mwArmLabels?.length) {
+    // Milky Way VLBA spiral arm labels ONLY at Galactic scale (never cluttering close-up Solar System planets!)
+    const camPos = this.camera.position;
+    const camOriginR = camPos.length();
+    if (this.mode === 'log' && this.layers.dso && this.layers.labels && camOriginR > 36 && camOriginR < 120 && this.mwArmLabels?.length) {
       ctx.save();
       ctx.font = '600 8.5px "SF Mono", Menlo, monospace';
-      ctx.globalAlpha = Math.min(0.75, (120 - this.cam.radius) / 55);
+      ctx.globalAlpha = Math.min(0.75, (120 - camOriginR) / 55, (camOriginR - 36) / 22);
       for (const arm of this.mwArmLabels) {
         const sc = this._project3DToScreen(arm.pos);
         if (!sc) continue;
@@ -2555,8 +2531,7 @@ export class UniverseEngine {
       ctx.restore();
     }
 
-    // 2. Project & render Anchor markers + smart collision-free labels
-    const camPos = this.camera.position;
+    // 2. Project & render Anchor markers + clean scale-aware labels (so outer space breathes!)
     const projectedAnchors = [];
     for (const a of this.enrichedAnchors) {
       if (!this._isAnchorLayerEnabled(a)) continue;
@@ -2565,37 +2540,76 @@ export class UniverseEngine {
       if (!sc) continue;
       const distToCam = camPos.distanceTo(pos3);
       const inSlice = this._isInActiveTimeSlice(a.desc.lookbackYr);
-      projectedAnchors.push({ a, sc, distToCam, inSlice });
-      this.pickablePoints.push({ sx: sc.sx, sy: sc.sy, obj: a });
+      // Scale relevance score: favor landmarks matching the camera's active cosmic depth!
+      let scaleRelevance = 0;
+      if (this.mode === 'log') {
+        const objR = pos3.length();
+        if (camOriginR < 38) {
+          scaleRelevance = a.category === 'SOLAR' ? -200 : 120;
+        } else if (camOriginR < 98) {
+          scaleRelevance = (a.category === 'STAR' || a.category === 'DSO') ? -80 : a.category === 'SOLAR' ? 90 : 0;
+        } else {
+          scaleRelevance = (a.category === 'GALAXY' || a.category === 'WEB' || a.category === 'QUASAR' || a.category === 'JWST' || a.category === 'CMB')
+            ? -80
+            : a.category === 'SOLAR' ? 140 : 20;
+        }
+        scaleRelevance += Math.abs(objR - Math.min(100, camOriginR * 0.65)) * 0.5;
+      }
+      // Apparent on-screen radius for 3D NASA planetary globes so labels, reticles & click hitboxes frame the limb cleanly!
+      let screenR = 0;
+      const bodySpec = this.mode === 'log' ? SOLAR_BODY_SPECS[a.id] : null;
+      if (bodySpec) {
+        const distScale = camOriginR < 48 ? 1.0 : Math.max(0.18, Math.min(1.0, 48 / camOriginR));
+        const boost = a === this.selectedObject ? 1.16 : 1.0;
+        const worldR = bodySpec.radius * distScale * boost;
+        const focalPx = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5)));
+        screenR = Math.min(115, (worldR * focalPx) / Math.max(0.35, distToCam));
+      }
+      projectedAnchors.push({ a, sc, distToCam, inSlice, scaleRelevance, screenR });
+      this.pickablePoints.push({ sx: sc.sx, sy: sc.sy, obj: a, hitRadius: Math.max(18, screenR) });
     }
 
-    // Priority sort: selected -> hovered -> featured -> closer to camera
+    // Priority sort: selected -> hovered -> scale-relevant featured -> closer to camera
     projectedAnchors.sort((p1, p2) => {
       if (p1.a === this.selectedObject) return -1;
       if (p2.a === this.selectedObject) return 1;
       if (p1.a === this.hoveredObject) return -1;
       if (p2.a === this.hoveredObject) return 1;
-      if (p1.a.featured !== p2.a.featured) return p1.a.featured ? -1 : 1;
-      return p1.distToCam - p2.distToCam;
+      const s1 = p1.scaleRelevance - (p1.a.featured ? 45 : 0) + p1.distToCam * 0.25;
+      const s2 = p2.scaleRelevance - (p2.a.featured ? 45 : 0) + p2.distToCam * 0.25;
+      return s1 - s2;
     });
 
-    ctx.font = '600 10px "SF Mono", "JetBrains Mono", Menlo, monospace';
-    for (const { a, sc, inSlice } of projectedAnchors) {
+    ctx.font = '600 9.5px "SF Mono", "JetBrains Mono", Menlo, monospace';
+    let placedLabels = 0;
+    const maxLabels = this.pilot.active ? 8 : 14;
+
+    // Track large foreground planetary disks so distant background labels never stamp over the planet's face!
+    const foregroundDisks = projectedAnchors
+      .filter((p) => p.screenR > 32)
+      .map((p) => ({ sx: p.sc.sx, sy: p.sc.sy, r: p.screenR * 1.15, dist: p.distToCam }));
+
+    for (const { a, sc, distToCam, inSlice, screenR } of projectedAnchors) {
       const isSel = a === this.selectedObject;
       const isHov = a === this.hoveredObject;
-      const alpha = isSel || isHov ? 1.0 : inSlice ? 0.86 : 0.16;
+      const has3DGlobe = this.mode === 'log' && Boolean(SOLAR_BODY_SPECS[a.id]);
+      const alpha = isSel || isHov ? 1.0 : inSlice ? 0.84 : 0.14;
 
-      // Crisp category diamond/ring glyph on HUD
+      // Skip background labels visually occluded behind a close-up foreground planet globe!
+      if (!isSel && !isHov && foregroundDisks.some((d) => distToCam > d.dist + 1.5 && Math.hypot(sc.sx - d.sx, sc.sy - d.sy) < d.r)) {
+        continue;
+      }
+
+      // Crisp category glyph (skip clutter rings on realistic 3D NASA planets unless hovered/selected!)
       ctx.save();
       ctx.globalAlpha = alpha;
       const col = a.color || theme.accent;
       ctx.strokeStyle = col;
       ctx.fillStyle = col;
-      ctx.lineWidth = isSel ? 1.5 : 1.0;
+      ctx.lineWidth = isSel ? 1.4 : 0.9;
 
-      if (a.category === 'JWST' || a.category === 'MULTIMESSENGER') {
-        // Hex / diamond tactical marker for JWST & Multi-Messenger
-        const r = isSel ? 6.5 : 4.2;
+      if (!has3DGlobe && (a.category === 'JWST' || a.category === 'MULTIMESSENGER')) {
+        const r = isSel ? 6.0 : 3.8;
         ctx.beginPath();
         ctx.moveTo(sc.sx, sc.sy - r);
         ctx.lineTo(sc.sx + r, sc.sy);
@@ -2603,24 +2617,39 @@ export class UniverseEngine {
         ctx.lineTo(sc.sx - r, sc.sy);
         ctx.closePath();
         ctx.stroke();
-      } else if (a.category === 'QUASAR' || a.category === 'CMB') {
-        const r = isSel ? 6.5 : 4.0;
+      } else if (!has3DGlobe && (a.category === 'QUASAR' || a.category === 'CMB')) {
+        const r = isSel ? 6.0 : 3.6;
         ctx.beginPath();
         ctx.arc(sc.sx, sc.sy, r, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      if ((this.layers.labels && inSlice) || isSel || isHov) {
+      const wantLabel = isSel || isHov || (this.layers.labels && inSlice && placedLabels < maxLabels);
+      if (wantLabel) {
         const label = a.name.toUpperCase();
         const sub = a.desc.z >= 0.05 ? `z=${formatRedshift(a.desc.z)}` : formatLookbackYr(a.desc.lookbackYr);
-        const text = `${label} · ${sub}`;
+        const text = `${label} ${sub}`;
         const tw = ctx.measureText(text).width + 8;
-        const lx = sc.sx + 9;
-        const ly = sc.sy - 6;
-        if (isSel || isHov || tryPlaceLabel(lx, ly - 9, tw, 14)) {
-          if (isSel || isHov) occupied.push({ x: lx, y: ly - 9, w: tw, h: 14 });
-          ctx.fillStyle = isSel ? 'rgba(4, 14, 26, 0.88)' : 'rgba(3, 8, 16, 0.62)';
-          ctx.fillRect(lx - 3, ly - 8, tw, 13);
+        let lx;
+        let ly;
+        if (this.pilot.active && has3DGlobe && screenR > 38) {
+          // In Pilot Mode close-up, tuck planet title cleanly above the top limb so it never touches cockpit HUD arcs!
+          lx = sc.sx - tw * 0.5;
+          ly = Math.max(58, sc.sy - Math.min(108, screenR * 0.85) - 10);
+        } else {
+          const offsetPx = has3DGlobe && screenR > 10 ? Math.min(126, screenR + 14) : 9;
+          lx = sc.sx + offsetPx;
+          ly = sc.sy - 5;
+        }
+        if (isSel || isHov || tryPlaceLabel(lx, ly - 9, tw, 16)) {
+          if (isSel || isHov) occupied.push({ x: lx, y: ly - 9, w: tw, h: 16 });
+          else placedLabels++;
+
+          // Clean floating space typography: dark backing pill ONLY for selected/hovered; whisper-light shadow for others!
+          if (isSel || isHov) {
+            ctx.fillStyle = 'rgba(2, 8, 18, 0.86)';
+            ctx.fillRect(lx - 3, ly - 8, tw, 13);
+          }
           ctx.fillStyle = isSel ? '#ffffff' : col;
           ctx.fillText(label, lx, ly + 1);
           ctx.fillStyle = theme.textDim;
@@ -2636,7 +2665,18 @@ export class UniverseEngine {
       const pos3 = this.getLive3DPosition(this.selectedObject);
       const sc = this._project3DToScreen(pos3);
       selectedScreen = sc;
-      if (sc) this._drawTargetReticle(ctx, sc.sx, sc.sy, theme, now);
+      if (sc) {
+        let reticleR = 13;
+        if (this.mode === 'log' && SOLAR_BODY_SPECS[this.selectedObject.id]) {
+          const spec = SOLAR_BODY_SPECS[this.selectedObject.id];
+          const distScale = camOriginR < 48 ? 1.0 : Math.max(0.18, Math.min(1.0, 48 / camOriginR));
+          const worldR = spec.radius * distScale * 1.16 * (spec.ringOuter ? 1.42 : 1.12);
+          const focalPx = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5)));
+          const apparentR = (worldR * focalPx) / Math.max(0.35, camPos.distanceTo(pos3));
+          reticleR = Math.max(15, Math.min(118, apparentR));
+        }
+        this._drawTargetReticle(ctx, sc.sx, sc.sy, theme, now, reticleR);
+      }
     }
 
     this._drawActivePings(ctx, theme, now, (obj) => this._project3DToScreen(this.getLive3DPosition(obj)));
@@ -2649,6 +2689,7 @@ export class UniverseEngine {
 
   _drawLogShellLabels(ctx, theme) {
     const shells = [
+      { ly: 1.58125e-5, txt: '1 AU · SOLAR SYSTEM' },
       { ly: 1, txt: '1 ly · OORT' },
       { ly: 1e3, txt: '1 kly · ORION' },
       { ly: 1e5, txt: '100 kly · MILKY WAY' },
@@ -2734,17 +2775,17 @@ export class UniverseEngine {
     ctx.restore();
   }
 
-  _drawTargetReticle(ctx, sx, sy, theme, now) {
-    const pulse = 1 + 0.14 * Math.sin(now * 0.006);
-    const r = 13 * pulse;
+  _drawTargetReticle(ctx, sx, sy, theme, now, baseRadius = 13) {
+    const pulse = 1 + (baseRadius > 32 ? 0.04 : 0.14) * Math.sin(now * 0.006);
+    const r = baseRadius * pulse;
     ctx.save();
     ctx.translate(sx, sy);
     ctx.strokeStyle = theme.accent;
-    ctx.lineWidth = 1.4;
-    ctx.globalAlpha = 0.95;
+    ctx.lineWidth = baseRadius > 36 ? 1.15 : 1.4;
+    ctx.globalAlpha = baseRadius > 36 ? 0.62 : 0.95;
 
-    // 4 tactical corner brackets
-    const b = 5;
+    // 4 tactical corner brackets framing the silhouette cleanly
+    const b = Math.min(14, Math.max(5, baseRadius * 0.22));
     for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       ctx.beginPath();
       ctx.moveTo(dx * r, dy * (r - b));
@@ -2753,13 +2794,15 @@ export class UniverseEngine {
       ctx.stroke();
     }
 
-    // Rotating subtle outer ring
-    ctx.rotate(now * 0.0012);
-    ctx.setLineDash([4, 5]);
-    ctx.globalAlpha = 0.55;
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
-    ctx.stroke();
+    // Rotating subtle outer ring (omitted on huge close-up planetary frames so planet shines unobstructed!)
+    if (baseRadius <= 42) {
+      ctx.rotate(now * 0.0012);
+      ctx.setLineDash([4, 5]);
+      ctx.globalAlpha = 0.52;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

@@ -61,22 +61,23 @@ export const COSMOLOGY_PRESETS = {
 };
 
 // Logarithmic radial mapping constants for 3D LOG-SPHERE mode:
-// Maps physical/comoving distance d_ly across 16 orders of magnitude:
-//   10^-5 ly (Earth-Moon / Inner Solar System) -> r_scene = 1.0
-//   4.65e10 ly (Observable Particle Horizon)    -> r_scene = 100.0
-export const LOG_MIN_LY = -5.0; // 10^-5 ly (~0.63 AU)
+// Maps physical/comoving distance d_ly across 18.7 orders of magnitude:
+//   10^-8 ly (~95,000 km, Earth-Moon space)  -> r_scene = 0.0
+//   4.65e10 ly (Observable Particle Horizon) -> r_scene = 100.0
+export const LOG_MIN_LY = -8.0; // 10^-8 ly (~95,000 km)
 export const LOG_MAX_LY = 10.67; // ~4.677e10 ly (~46.8 Gly)
+export const LOG_SPAN_DECADES = LOG_MAX_LY - LOG_MIN_LY;
 export const SCENE_MAX_R = 100.0;
 
 /**
  * Convert comoving distance (light-years) to 3D Log-Sphere scene radius [0..100].
- * Smooth, strictly monotonic, invertible across 16 orders of magnitude.
+ * Smooth, strictly monotonic, invertible across 18.7 orders of magnitude.
  */
 export function lyToLogRadius(distLy) {
   if (!Number.isFinite(distLy) || distLy <= 0) return 0;
-  const logD = Math.log10(Math.max(1e-6, distLy));
-  const t = (logD - LOG_MIN_LY) / (LOG_MAX_LY - LOG_MIN_LY);
-  return Math.max(0.3, Math.min(SCENE_MAX_R + 2, t * SCENE_MAX_R));
+  const logD = Math.log10(Math.max(1e-8, distLy));
+  const t = (logD - LOG_MIN_LY) / LOG_SPAN_DECADES;
+  return Math.max(0.0, Math.min(SCENE_MAX_R + 2, t * SCENE_MAX_R));
 }
 
 /**
@@ -84,7 +85,7 @@ export function lyToLogRadius(distLy) {
  */
 export function logRadiusToLy(r) {
   const t = Math.max(0, Math.min(1.05, r / SCENE_MAX_R));
-  const logD = LOG_MIN_LY + t * (LOG_MAX_LY - LOG_MIN_LY);
+  const logD = LOG_MIN_LY + t * LOG_SPAN_DECADES;
   return Math.pow(10, logD);
 }
 

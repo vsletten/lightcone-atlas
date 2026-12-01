@@ -1,20 +1,25 @@
 # LIGHTCONE // 4-D Observable Universe & Deep-Time Cosmos Atlas
 
-An interactive, 100% client-side **4-D map of the observable universe** powered by Three.js WebGL2 custom GLSL shaders, exact numerical FLRW ΛCDM relativistic cosmology, and **49,677 real empirical celestial objects** plus the **ESA Planck PR3 (2018) Cosmic Microwave Background** — zero API keys and zero backend servers required.
+An interactive, 100% client-side **4-D map of the observable universe** powered by Three.js WebGL2 custom GLSL shaders, exact numerical FLRW ΛCDM relativistic cosmology, **66,877 real empirical celestial objects** (with **zero decorative or synthetic stars**), **12 real NASA/USGS/JPL planetary orbital maps**, **24 real Hubble/JWST/EHT/ESO/DESI/DSS2 observatory plates**, and the **ESA Planck PR3 (2018) Cosmic Microwave Background** — zero API keys and zero backend servers required.
 
-Because light travels at a finite speed $c$, moving outward from Earth through space is moving backward through cosmic time along humanity's **past light cone** — spanning **16 orders of magnitude** from the Moon (1.3 light-seconds) and Voyager 1 (23 light-hours) through the Milky Way, Laniakea, the 3D Cosmic Web, Cosmic Noon quasars, and JWST Cosmic Dawn galaxies (`MoM-z14` at $z = 14.44$, `JADES-GS-z14-0` at $z = 14.32$) all the way to the Surface of Last Scattering ($z = 1089.8$, $45.7\text{ Gly}$ comoving radius).
+Because light travels at a finite speed $c$, moving outward from Earth through space is moving backward through cosmic time along humanity's **past light cone** — spanning **18.7 orders of magnitude** from Earth and the Moon (1.3 light-seconds) through all major Solar System worlds, Voyager 1 (23 light-hours), the Milky Way, Laniakea, the 3D Cosmic Web, Cosmic Noon quasars, and JWST Cosmic Dawn galaxies (`MoM-z14` at $z = 14.44$, `JADES-GS-z14-0` at $z = 14.32$) all the way to the Surface of Last Scattering ($z = 1089.8$, $45.7\text{ Gly}$ comoving radius).
 
 ---
 
 ## Features
 
-### 1. Four GPU-Morphed 4-D Cosmic Projections (`V` or Top Bar)
-All 49,677 real celestial objects morph smoothly on the GPU between four distinct physical views:
+### 1. Real 3D NASA Planetary Worlds & Observatory Deep-Sky Plates
+- **Full Solar System in Real Orbital Imagery (`SOLAR` filter):** Fly right up to **Earth** (NASA Visible Earth Blue Marble + Rayleigh limb scattering), **The Moon** (NASA LRO LROC global crater mosaic), **Sun** (NASA SDO photosphere + corona), **Mercury** (MESSENGER), **Venus** (Magellan), **Mars** (Viking/MGS), **Jupiter** (Cassini/Hubble oblate gas giant), **Saturn** (Cassini globe + translucent Cassini Division radial ice rings with real curved planetary shadow), **Uranus** (Voyager 2 + 97.8° vertical ice rings), **Neptune** (Voyager 2), and **Pluto** (New Horizons LORRI+MVIC PIA11707), illuminated dynamically from the Sun's live 3D position with real axial tilts and sidereal rotation.
+- **24 Real Observatory Deep-Sky Plates in 3D Space:** Iconic nebulae, globular clusters, black holes, and galaxies (**Orion Nebula M42**, **Crab Nebula**, **JWST Pillars of Creation**, **JWST Ring Nebula**, **Helix Nebula**, **Eta Carinae**, **Pleiades**, **Omega Centauri**, **M13**, **EHT Sagittarius A\***, **EHT M87\***, **Andromeda M31**, **Triangulum M33**, **Whirlpool M51**, **Sombrero M104**, **M81**, **M82**, **Centaurus A**, **LMC/SMC**, **Coma Cluster**, **Chandra+Hubble Bullet Cluster**, **3C 273**, and **JWST JADES-GS-z14-0**) rendered seamlessly in 3D space with luminance-keyed radial feathering, inclined 3D galaxy disks, and mission provenance previews inside each Target Dossier.
+- **Zero Synthetic / Decorative Filler:** Every single star, cluster, nebula, galaxy, quasar, and CMB pixel is backed strictly by real empirical astronomical catalogs and observatories, set against a true velvet-black deep-space sky (`#010206`) with distance-aware CMB dimming inside the Milky Way and Solar System.
 
-- **`3D LOG` (Logarithmic 4-D Cosmic Hypersphere):** Continuous invertible logarithmic radial mapping across 16 orders of magnitude (`10⁻⁵ ly` → `46.5 Gly`), centered on Earth, featuring the **Reid et al. (2019) VLBA Milky Way spiral arms & 27° bar**, nested lookback-time isochrone shells, a live sweeping **4-D Horizon Wavefront**, and the real **ESA Planck 2018 CMB ΔT map** rendered as a translucent glowing outer celestial boundary sphere (3 live palettes: Classic Planck Blue-Gold, Theme Phosphor, Thermal ΔT).
+### 2. Four GPU-Morphed 4-D Cosmic Projections (`V` or Top Bar)
+All 66,877 real celestial objects morph smoothly on the GPU between four distinct physical views:
+
+- **`3D LOG` (Logarithmic 4-D Cosmic Hypersphere):** Continuous invertible logarithmic radial mapping across **18.7 orders of magnitude** (`10⁻⁸ ly` → `46.8 Gly`), centered on Earth, featuring 3D NASA Solar System worlds, real observatory DSO/galaxy plates, Reid et al. (2019) VLBA Milky Way spiral-arm reference splines, nested lookback-time isochrone shells, a live sweeping **4-D Horizon Wavefront**, and the real **ESA Planck 2018 CMB ΔT map** rendered as a translucent outer celestial boundary sphere (3 live palettes: Classic Planck Blue-Gold, Theme Phosphor, Thermal ΔT).
 - **`4D CONE` (True 2+1D Relativistic Past Lightcone):** Unfolds the observable universe along **Cosmic Time** (vertical axis: `NOW` at the apex down to the `Big Bang` at the base). Toggle live between two General Relativity metrics right on stage:
   - **`COMOVING 45° CONE`:** Comoving spatial distance vs. cosmic time — light rays trace a classic 45° Minkowski cone flaring to the 45.7 Gly CMB rim.
-  - **`PROPER TEARDROP (GR)`:** True physical distance *at the moment photons were emitted* ($d_A(z) = d_C(z)/(1+z)$) — watch all 49,677 galaxies and quasars deform live into General Relativity's famous **closed cosmological teardrop**, peaking at its widest belly at $z \approx 1.6$ (right where the **Hubble Sphere** $v_{\text{rec}} = c$ crosses our past light cone!) before curving back inward toward the Big Bang singularity (CMB emitted at only `42 Mly`!).
+  - **`PROPER TEARDROP (GR)`:** True physical distance *at the moment photons were emitted* ($d_A(z) = d_C(z)/(1+z)$) — watch all 66,877 stars, galaxies, and quasars deform live into General Relativity's famous **closed cosmological teardrop**, peaking at its widest belly at $z \approx 1.6$ (right where the **Hubble Sphere** $v_{\text{rec}} = c$ crosses our past light cone!) before curving back inward toward the Big Bang singularity (CMB emitted at only `42 Mly`!).
 - **`WEB 3D` (True-Scale Linear Comoving Mpc Cosmic Web):** Unwarped linear Cartesian megaparsecs displaying the actual 3D filaments, clusters, superclusters, and voids of the Local Universe (Virgo, Great Attractor, Norma, Coma, Perseus-Pisces, Shapley, CfA2 Great Wall, Sloan Great Wall, Local Void, Boötes Void).
 - **`SKY 2D` (All-Sky Equal-Area Mollweide Projection):** Full-sky astronomical Mollweide map with real Planck 2018 CMB background, Galactic/Equatorial/Supergalactic graticules, and real-time lookback-time slicing.
 
@@ -44,19 +49,21 @@ All 49,677 real celestial objects morph smoothly on the GPU between four distinc
 
 ---
 
-## Real Empirical Astronomical Datasets
+## Real Empirical Astronomical Datasets & Imagery
 
-All empirical archives are committed under `public/data/` (**2.34 MB total**) and built by reproducible Python pipelines in `scripts/`:
+All empirical archives (`public/data/`, **3.04 MB**) and real planetary/observatory textures (`public/textures/`, **1.17 MB**, **4.21 MB combined**) are built by reproducible Python pipelines in `scripts/` (zero synthetic filler):
 
 | Dataset | Verified Count | Archive Size | Primary Authoritative Sources |
 |---|---:|---:|---|
-| **Bright, Nearby & Galactic Stars** | **11,850** (512 named) | `stars.json` (506 KB) | **HYG v4.1** (Hipparcos `I/239` + Gaia DR3 + Gliese + IAU Star Names) + **ALS II OB Supergiants** (`J/MNRAS/504/2968`) + **Milky Way Classical Cepheids** (Skowron+2019 *Science*, `J/other/Sci/365.478`) |
+| **Bright, Nearby & Galactic Stars** | **29,045** (512 named) | `stars.json` (1.19 MB) | **HYG v4.1** (Hipparcos `I/239` + Gaia DR3 + Gliese + IAU Star Names; all V≤6.6 + complete ≤250 ly neighborhood + supergiants) + **ALS II OB Supergiants** (`J/MNRAS/504/2968`) + **Milky Way Classical Cepheids** (Skowron+2019 *Science*, `J/other/Sci/365.478`) |
 | **Milky Way DSOs & Globulars** | **2,342** | `dso.json` (150 KB) | **Harris 2010 Globular Clusters** (`VII/202`) + **Hunt & Reffert 2023 Gaia DR3 Open Clusters** (`J/A+A/673/A114`) + **Gaia EDR3 PNe** (`J/A+A/656/A51`) + **Galactic SNRs** (`J/ApJS/265/53`, `VII/284`) + **Reid+2019 VLBI HII** (`J/ApJ/885/131`) + **OpenNGC** |
 | **Confirmed Exoplanet Hosts** | **4,837 hosts** (6,445 planets; 405 HZ) | `exoplanets.json` (226 KB) | **NASA Exoplanet Archive TAP** (`pscomppars`, live empirical query) |
 | **3D Local Universe & Cosmic Web Galaxies** | **23,926** (1,486 named) | `galaxies.json` (922 KB) | **2MRS** (`J/ApJS/199/26`) + **Cosmicflows-4** (`J/ApJ/944/94`) + **SDSS DR12 Groups / Sloan Great Wall** (`J/A+A/602/A100`) + **2dFGRS** (`VII/250`) + **GLADE+** (`VII/291`) |
 | **High-Redshift Quasars** | **6,640** ($z = 0.15\text{–}7.64$) | `quasars.json` (208 KB) | **Milliquas v8** (Flesch 2023, VizieR `VII/294/catalog`, confirmed spectroscopic QSOs incl. SDSS DR16Q, DESI & 533 Reionization quasars at $z \ge 5.5$) |
 | **Cosmic Microwave Background** | **1024×512** Galactic ΔT | `cmb_planck_dt.png` (382 KB) | **ESA Planck Release 3 (PR3, 2018)** CMB Temperature Anisotropy Map (`CDS/P/PLANCK/R3/CMB`, `94.4 μK` RMS) |
-| **Curated Cosmic Landmarks & Multi-Messenger** | **82** | `src/data/anchors.js` | Peer-reviewed coordinates & redshifts from Solar System & Voyager 1/2 to Sgr A*, M87*, Great Attractor, Boötes Void, LIGO `GW150914`/`GW170817`, `GRB 221009A`, IceCube `TXS 0506+056`, `GN-z11`, `JADES-GS-z14-0`, `MoM-z14`, and CMB Cold Spot |
+| **NASA / USGS / JPL Planetary Orbital Maps** | **12 textures** (`1024×512` + ring strip) | `public/textures/bodies/` (776 KB) | **NASA SDO**, **MESSENGER**, **Magellan**, **Visible Earth Blue Marble**, **LRO LROC**, **Viking/MGS**, **Cassini/Hubble** (+ Cassini RGBA ring profile), **Voyager 2**, **New Horizons LORRI+MVIC** (`PIA11707`) |
+| **Real Observatory Deep-Sky Plates** | **24 plates** (`320×320`) | `public/textures/dso/` (400 KB) | **NASA/ESA Hubble**, **NASA/ESA/CSA JWST NIRCam**, **Event Horizon Telescope**, **ESO WFI/APEX**, **Chandra X-ray**, **DESI Legacy DR10**, **DSS2 Color** & **Mellinger All-Sky** via CDS Aladin (`manifest.json`) |
+| **Curated Cosmic Landmarks & Multi-Messenger** | **87** | `src/data/anchors.js` | Peer-reviewed coordinates & redshifts from Earth, Moon & all 8 planets + Pluto + Voyager 1/2 to Sgr A*, M87*, Great Attractor, Boötes Void, LIGO `GW150914`/`GW170817`, `GRB 221009A`, IceCube `TXS 0506+056`, `GN-z11`, `JADES-GS-z14-0`, `MoM-z14`, and CMB Cold Spot |
 
 ---
 

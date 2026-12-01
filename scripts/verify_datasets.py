@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import DATA_DIR, comoving_distance_mpc
+from common import DATA_DIR, ROOT_DIR, comoving_distance_mpc
 
 
 def is_finite_num(val) -> bool:
@@ -56,8 +56,8 @@ def verify_all() -> bool:
         rows = d.get("rows", [])
         if d.get("meta", {}).get("count") != len(rows):
             fail(f"stars.json meta.count={d.get('meta',{}).get('count')} != len={len(rows)}")
-        if not (9500 <= len(rows) <= 13000):
-            fail(f"stars.json count {len(rows)} out of expected ~10,000-12,000 range")
+        if not (25000 <= len(rows) <= 32000):
+            fail(f"stars.json count {len(rows)} out of expected ~26,000-30,000 range")
         ras, decs, dists = [], [], []
         names = set()
         for i, r in enumerate(rows):
@@ -344,13 +344,92 @@ def verify_all() -> bool:
             f"mean={mean_val:.1f} std={std_val:.1f} range=[{int(min_val)},{int(max_val)}] + cmb_meta.json ({sz_meta} B)"
         )
 
+    # 7. Real NASA/ESA planetary orbital textures & observatory DSO plates (public/textures/)
+    tex_dir = ROOT_DIR / "public" / "textures"
+    p_manifest = tex_dir / "manifest.json"
+    tex_bytes = 0
+    if not p_manifest.exists():
+        fail("Missing public/textures/manifest.json")
+    else:
+        manifest = load_strict_json(p_manifest)
+        req_bodies = [
+            "sun", "mercury", "venus", "earth", "moon", "mars",
+            "jupiter", "saturn", "uranus", "neptune", "pluto", "saturn_ring",
+        ]
+        req_dso = [
+            "orion-nebula", "crab-nebula", "pillars-of-creation", "helix-nebula",
+            "ring-nebula", "pleiades", "eta-carinae", "omega-centauri",
+            "m13-hercules", "sagittarius-a-star", "lmc", "smc",
+            "andromeda", "triangulum", "m81-bode", "m82-cigar",
+            "centaurus-a", "whirlpool-m51", "sombrero-m104", "m87-virgo",
+            "coma-cluster", "bullet-cluster", "3c-273", "jades-gs-z14-0",
+        ]
+        bodies_map = manifest.get("bodies", {})
+        dso_map = manifest.get("dso", {})
+
+        for bid in req_bodies:
+            entry = bodies_map.get(bid)
+            if not entry or not entry.get("path"):
+                fail(f"manifest.json missing body texture {bid!r}")
+                continue
+            fp = ROOT_DIR / "public" / entry["path"].lstrip("/")
+            if not fp.exists():
+                fail(f"Missing body texture file {fp}")
+                continue
+            tex_bytes += fp.stat().st_size
+            with Image.open(fp) as im:
+                if bid == "saturn_ring":
+                    if im.size != (1024, 64) or im.mode != "RGBA":
+                        fail(f"saturn_ring.png invalid: {im.size} {im.mode}")
+                    arr = np.asarray(im, dtype=np.float64)
+                    if float(arr[:, :, 3].std()) <= 30.0:
+                        fail("saturn_ring.png alpha channel has insufficient variance")
+                else:
+                    if im.size != (1024, 512) or im.mode != "RGB":
+                        fail(f"{fp.name} invalid: {im.size} {im.mode}")
+                    arr = np.asarray(im, dtype=np.float64)
+                    min_std = 4.0 if bid in ("uranus", "neptune") else 10.0
+                    if float(arr.std()) <= min_std:
+                        fail(f"{fp.name} std={float(arr.std()):.1f} <= {min_std}")
+
+        dso_stds: list[float] = []
+        for did in req_dso:
+            entry = dso_map.get(did)
+            if not entry or not entry.get("path"):
+                fail(f"manifest.json missing DSO plate {did!r}")
+                continue
+            fp = ROOT_DIR / "public" / entry["path"].lstrip("/")
+            if not fp.exists():
+                fail(f"Missing DSO plate file {fp}")
+                continue
+            tex_bytes += fp.stat().st_size
+            with Image.open(fp) as im:
+                if im.size != (320, 320) or im.mode != "RGB":
+                    fail(f"{fp.name} invalid: {im.size} {im.mode}")
+                arr = np.asarray(im, dtype=np.float64)
+                std_val = float(arr.std())
+                dso_stds.append(std_val)
+                if std_val <= 12.0:
+                    fail(f"{fp.name} std={std_val:.1f} <= 12 (blank or low-contrast!)")
+
+        tex_bytes += p_manifest.stat().st_size
+        if tex_bytes > 3.0 * 1024 * 1024:
+            fail(f"Total textures size {tex_bytes/1024/1024:.2f} MB exceeds 3.0 MB budget")
+        report_lines.append(
+            f"textures/bodies | 11x 1024x512 RGB + 1024x64 RGBA | "
+            f"24x 320x320 DSO (std=[{min(dso_stds):.1f},{max(dso_stds):.1f}]) | "
+            f"{tex_bytes/1024/1024:.2f} MB total"
+        )
+
     print("\n=== LIGHTCONE DATASET VERIFICATION REPORT ===")
     for line in report_lines:
         print(" ", line)
-    print(f"  TOTAL PAYLOAD   | {total_bytes/1024/1024:.2f} MB ({total_bytes:,} bytes)")
+    print(f"  DATA PAYLOAD    | {total_bytes/1024/1024:.2f} MB ({total_bytes:,} bytes)")
+    print(f"  TEXTURE PAYLOAD | {tex_bytes/1024/1024:.2f} MB ({tex_bytes:,} bytes)")
+    print(f"  COMBINED TOTAL  | {(total_bytes + tex_bytes)/1024/1024:.2f} MB ({total_bytes + tex_bytes:,} bytes)")
 
     if total_bytes > 6.5 * 1024 * 1024:
-        fail(f"Total payload {total_bytes/1024/1024:.2f} MB exceeds 6.5 MB budget")
+        fail(f"Total data payload {total_bytes/1024/1024:.2f} MB exceeds 6.5 MB budget")
 
     if errors:
         print(f"\nVERIFICATION FAILED with {len(errors)} error(s).")

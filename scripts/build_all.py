@@ -16,6 +16,7 @@ from build_exoplanets import build_exoplanets
 from build_galaxies import build_galaxies
 from build_quasars import build_quasars
 from build_stars import build_stars
+from build_textures import build_textures
 from verify_datasets import verify_all
 
 
@@ -29,6 +30,7 @@ def main() -> None:
     build_galaxies()
     build_quasars()
     build_cmb()
+    build_textures()
     print("-" * 72)
     ok = verify_all()
     if not ok:

@@ -24,8 +24,8 @@
           </svg>
         </div>
         <div class="brand-text">
-          <div class="brand-title">LIGHTCONE <span class="sep">//</span> 4-D UNIVERSE ATLAS</div>
-          <div class="brand-sub">HIPPARCOS <span class="dot-sep">•</span> 2MRS/SDSS <span class="dot-sep">•</span> QUASARS <span class="dot-sep">•</span> JWST <span class="dot-sep">•</span> PLANCK CMB</div>
+          <div class="brand-title">LIGHTCONE <span class="sep">//</span> 4-D ATLAS</div>
+          <div class="brand-sub">NASA ORBITAL <span class="dot-sep">•</span> HYG/GAIA <span class="dot-sep">•</span> 2MRS/SDSS <span class="dot-sep">•</span> JWST <span class="dot-sep">•</span> PLANCK CMB</div>
         </div>
       </div>
 
@@ -61,7 +61,7 @@
       <!-- TOP CONTROLS -->
       <div class="top-controls">
         <div class="segmented-control" role="group" aria-label="4-D Projection Mode">
-          <button class="seg-btn active" id="btnModeLog" data-mode="log" title="16-order-of-magnitude 3D Logarithmic Cosmic Hypersphere [V]">3D LOG</button>
+          <button class="seg-btn active" id="btnModeLog" data-mode="log" title="18.7-order-of-magnitude 3D Logarithmic Cosmic Hypersphere [V]">3D LOG</button>
           <button class="seg-btn" id="btnModeCone" data-mode="cone" title="True 2+1D Relativistic Past Lightcone (Comoving 45° Cone &amp; Proper Teardrop)">4D CONE</button>
           <button class="seg-btn" id="btnModeWeb" data-mode="web" title="Unwarped Linear Comoving Megaparsec Cosmic Web">WEB 3D</button>
           <button class="seg-btn" id="btnModeSky" data-mode="sky" title="Full-Sky 2D Equal-Area Astronomical Mollweide Projection">SKY 2D</button>
@@ -106,7 +106,8 @@
             <div class="ops-toolbar">
               <div class="panel-filter-row" id="catFilterRow">
                 <button class="micro-tab active" data-filter="ALL">ALL</button>
-                <button class="micro-tab" data-filter="LOCAL">LOCAL</button>
+                <button class="micro-tab" data-filter="SOLAR">SOLAR</button>
+                <button class="micro-tab" data-filter="LOCAL">STARS/DSO</button>
                 <button class="micro-tab" data-filter="GALAXY">GAL</button>
                 <button class="micro-tab" data-filter="WEB">WEB</button>
                 <button class="micro-tab" data-filter="QUASAR">QSO</button>
@@ -299,7 +300,7 @@
 
         <!-- Top-Left Viewport Telemetry & Mode Metric Bar -->
         <div class="map-hud-tl">
-          <div class="map-hud-title" id="mapProjectionLabel">PROJ: 3D LOG-COSMOS (16 DECADES) // GALACTIC (l, b)</div>
+          <div class="map-hud-title" id="mapProjectionLabel">PROJ: 3D LOG-COSMOS (18.7 DECADES) // GALACTIC (l, b)</div>
           <div class="map-hud-sub" id="mapTelemetryLine">STREAMING EMPIRICAL STAR, GALAXY, QUASAR &amp; PLANCK CMB ARCHIVES...</div>
           <!-- Contextual 4-D Lightcone Metric Switcher (Visible in 4D CONE mode!) -->
           <div class="cone-metric-bar hidden" id="coneMetricBar" role="group" aria-label="Lightcone relativistic metric">
@@ -340,8 +341,8 @@
             <button class="feed-chip active" data-layer="stars" title="Hipparcos / HYG Real Bright &amp; Nearby Stars [1]">
               <i class="feed-led led-star"></i>STARS <b id="cntStars">..</b>
             </button>
-            <button class="feed-chip active" data-layer="dso" title="Milky Way VLBA Spiral Arms, Harris Globulars, Open Clusters &amp; Nebulae [2]">
-              <i class="feed-led led-dso"></i>MW &amp; DSO <b id="cntDso">..</b>
+            <button class="feed-chip active" data-layer="dso" title="Empirical Milky Way Globulars, Gaia Open Clusters, Nebulae &amp; Real Observatory Plates [2]">
+              <i class="feed-led led-dso"></i>DSO &amp; NEB <b id="cntDso">..</b>
             </button>
             <button class="feed-chip active" data-layer="exoplanets" title="NASA Exoplanet Archive Confirmed Host Systems (Green = Habitable Zone) [3]">
               <i class="feed-led led-exo"></i>EXOPLANETS <b id="cntExo">..</b>
@@ -361,8 +362,8 @@
             <button class="feed-chip active" data-layer="cmb" title="Real ESA Planck 2018 SMICA Cosmic Microwave Background Anisotropy Shell [8]">
               <i class="feed-led led-cmb"></i>PLANCK CMB <b>z1090</b>
             </button>
-            <button class="feed-chip active" data-layer="shells" title="Lookback-Time Isochrone Shells &amp; Sweeping 4-D Horizon Wavefront [9]">
-              <i class="feed-led led-shell"></i>4D SHELLS <b>16d</b>
+            <button class="feed-chip active" data-layer="shells" title="18.7-Decade Lookback-Time Isochrone Shells, VLBA Arm Model &amp; 4-D Wavefront [9]">
+              <i class="feed-led led-shell"></i>4D SHELLS <b>18.7d</b>
             </button>
             <button class="feed-chip active" data-layer="labels" title="Cosmic Landmarks, Supercluster &amp; Horizon Callouts [0]">
               <i class="feed-led led-lbl"></i>LABELS <b id="cntAnchors">..</b>
@@ -529,6 +530,17 @@
                 </div>
               </div>
 
+              <!-- REAL NASA ORBITAL MOSAIC / OBSERVATORY PLATE PREVIEW (AUTO-SHOWN WHEN BACKED BY REAL IMAGERY) -->
+              <div class="dossier-plate-card hidden" id="dossierPlateCard">
+                <div class="dossier-plate-thumb-wrap">
+                  <img id="dossierPlateImg" class="dossier-plate-img" alt="" loading="lazy" />
+                </div>
+                <div class="dossier-plate-meta">
+                  <span class="dossier-plate-tag" id="dossierPlateTag">OBSERVATORY PLATE</span>
+                  <div class="dossier-plate-credit" id="dossierPlateCredit"></div>
+                </div>
+              </div>
+
               <!-- EARTH-HISTORY / COSMIC SYNCHRONICITY CALLOUT -->
               <div class="earth-sync-box" id="dossierEarthSync">
                 <span class="sync-kicker">WHEN THIS LIGHT DEPARTED</span>
@@ -581,7 +593,7 @@
           <!-- 4 SWITCHABLE COSMOLOGICAL DIAGNOSTIC CHARTS -->
           <section class="hud-panel panel-spectrum" data-panel-id="charts" data-default-weight="28">
             <div class="panel-header">
-              <span class="panel-title"><i class="led led-ok"></i><span id="chartTitle">HUBBLE &amp; dA TURNAROUND</span></span>
+              <span class="panel-title"><i class="led led-ok"></i><span id="chartTitle">PLOT</span></span>
               <div class="panel-header-right">
                 <div class="log-filters" id="chartModes" role="group" aria-label="Cosmology diagnostic chart">
                   <button class="micro-tab active" data-chart="hubble" title="Comoving, Lookback &amp; Angular-Diameter Distance vs Redshift z">HUBBLE</button>

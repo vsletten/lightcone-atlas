@@ -1,10 +1,11 @@
-"""Build public/data/stars.json (~11,500 real stars) combining:
+"""Build public/data/stars.json (~29,000 real stars) combining:
   1. HYG Database v4.1 (Hipparcos I/239 + Yale Bright Star + Gliese + Gaia DR3 + IAU Star Names):
-     all IAU proper-named stars, all naked-eye stars (V <= 6.5), and the Solar Neighborhood (<= 70 ly).
+     all IAU proper-named stars, all bright stars (V <= 6.6), the full Solar Neighborhood
+     out to 250 ly, and all luminous supergiants (M_V <= -2.5).
   2. Pantaleoni González et al. (2021, MNRAS 504, 2968 / VizieR J/MNRAS/504/2968):
-     distant Milky Way luminous OB supergiants (1–12 kpc) tracing spiral arms.
+     all valid distant Milky Way luminous OB supergiants (1–12 kpc) tracing spiral arms.
   3. Skowron et al. (2019, Science 365, 478 / VizieR J/other/Sci/365.478):
-     Classical Cepheid supergiants (1–22 kpc) mapping the full 3D warped Milky Way disk.
+     all valid Classical Cepheid supergiants (1–22 kpc) mapping the full 3D warped Milky Way disk.
 
 Schema:
 {
@@ -82,14 +83,13 @@ def load_hyg_stars() -> tuple[list[tuple[float, list]], set[tuple[float, float]]
         proper = (row.get("proper") or "").strip()
         bf = (row.get("bf") or "").strip()
 
-        # All IAU proper-named stars + all naked-eye stars (V <= 6.5) + Solar Neighborhood (<= 65 ly)
-        # + bright local stars (<= 150 ly, V <= 7.2) + nearby supergiants (M <= -3.0)
+        # All IAU proper-named stars + all bright stars (V <= 6.6)
+        # + complete Solar Neighborhood volume out to 250 ly + all luminous supergiants (M <= -2.5)
         keep = (
             bool(proper)
-            or vmag <= 6.5
-            or dist_ly <= 65.0
-            or (dist_ly <= 150.0 and vmag <= 7.2)
-            or absmag <= -3.0
+            or vmag <= 6.6
+            or dist_ly <= 250.0
+            or absmag <= -2.5
         )
         if not keep:
             continue
@@ -235,10 +235,11 @@ def load_milkyway_cepheids(
 
 def build_stars() -> Path:
     hyg_stars, seen_pos = load_hyg_stars()
-    # Keep total stars cleanly in the 10,000-12,000 band (aiming ~11,800)
-    ob_target = max(400, min(800, 11850 - len(hyg_stars) - 850))
+    # Include all valid ALS II spiral-arm OB supergiants & Skowron+2019 Milky Way disk Cepheids
+    # keeping total 100% real empirical stars cleanly in the ~26,000-30,000 band (~1.1-1.3 MB)
+    ob_target = max(1200, min(3200, 29800 - len(hyg_stars) - 2100))
     ob_stars = load_distant_ob_supergiants(seen_pos, target_n=ob_target)
-    cep_target = max(500, min(950, 11850 - len(hyg_stars) - len(ob_stars)))
+    cep_target = max(1200, min(2200, 29800 - len(hyg_stars) - len(ob_stars)))
     cep_stars = load_milkyway_cepheids(seen_pos, target_n=cep_target)
 
     # HYG sorted by apparent magnitude first, then distant OB supergiants, then Milky Way Cepheids

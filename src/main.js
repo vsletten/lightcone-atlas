@@ -128,6 +128,13 @@ const engine = new UniverseEngine({
 const radarWidget = new SpacetimeRadarWidget($('radarCanvas'), cosmo);
 const chartsWidget = new CosmologyChartsWidget($('chartCanvas'), cosmo);
 
+if (engine.bodies) {
+  engine.bodies.onManifestLoaded = (manifest) => {
+    appendLog('OK', `MOUNTED ${manifest.totalBodies} NASA ORBITAL MAPS & ${manifest.totalDso} OBSERVATORY DSO PLATES.`);
+    if (selectedTarget) updateDossier(selectedTarget);
+  };
+}
+
 const timelineStrip = new CosmicTimelineStrip({
   canvas: $('timelineCanvas'),
   cosmo,
@@ -282,6 +289,21 @@ function updateDossier(obj) {
   eraPill.className = `status-pill ${d.z > 6 ? 'crit' : d.z > 0.5 ? 'warn' : 'ok'}`;
   $('dossierCatPill').textContent = obj.category;
 
+  // Real NASA Orbital Map or Observatory DSO Plate attribution card
+  const plateCard = $('dossierPlateCard');
+  const imagery = engine.bodies?.getImageryMeta?.(obj.id);
+  if (plateCard) {
+    if (imagery?.path) {
+      $('dossierPlateImg').src = imagery.path;
+      $('dossierPlateImg').alt = `${obj.name} — ${imagery.source}`;
+      $('dossierPlateTag').textContent = imagery.kind === 'body' ? 'NASA ORBITAL GLOBAL MAP' : 'REAL OBSERVATORY PLATE';
+      $('dossierPlateCredit').textContent = imagery.source;
+      plateCard.classList.remove('hidden');
+    } else {
+      plateCard.classList.add('hidden');
+    }
+  }
+
   const syncText = obj.earthSync || getEarthSynchronicity(d.lookbackYr, d.z);
   $('dossierSyncText').textContent = syncText;
 
@@ -395,7 +417,8 @@ function renderCatalogList() {
 
   const matchesFilter = (a) => {
     if (state.filter === 'ALL') return true;
-    if (state.filter === 'LOCAL') return a.category === 'SOLAR' || a.category === 'STAR' || a.category === 'DSO';
+    if (state.filter === 'SOLAR') return a.category === 'SOLAR';
+    if (state.filter === 'LOCAL') return a.category === 'STAR' || a.category === 'DSO';
     return a.category === state.filter;
   };
 
@@ -655,7 +678,7 @@ function updateProjectionBanner() {
       ? 'SUPERGALACTIC (SGL, SGB)'
       : 'GALACTIC (l, b)';
   const modeMap = {
-    log: '3D LOG-COSMOS (16 ORDERS OF MAGNITUDE)',
+    log: '3D LOG-COSMOS (18.7 DECADES)',
     cone: engine.coneMetric === 'proper'
       ? '4-D RELATIVISTIC LIGHTCONE (PROPER DISTANCE TEARDROP)'
       : '4-D MINKOWSKI LIGHTCONE (COMOVING 45° CONE)',
@@ -922,10 +945,10 @@ function syncUrlState() {
 function setChartMode(mode) {
   chartsWidget.setMode(mode);
   const titles = {
-    hubble: 'HUBBLE & dA TURNAROUND',
-    sfr: 'COSMIC SFR & REIONIZATION',
-    expansion: 'FLRW SCALE FACTOR a(t)',
-    hist: 'EMPIRICAL LOG-DIST CENSUS',
+    hubble: 'PLOT',
+    sfr: 'SFR',
+    expansion: 'FLRW',
+    hist: 'DATA',
   };
   $('chartTitle').textContent = titles[mode] || 'COSMOLOGY CHART';
   for (const b of document.querySelectorAll('#chartModes [data-chart]')) {
