@@ -27,7 +27,7 @@ import {
 } from './cosmology.js';
 import { getCosmicEra } from './data/cosmicHistory.js';
 import { generateSpiralArmPolylines } from './data/milkyWay.js';
-import { drawPilotAvionics, updateCanopyParallax } from './cockpitHud.js';
+import { drawPilotAvionics, drawCockpitMfds, updateCanopyParallax } from './cockpitHud.js';
 import { CelestialBodiesManager, SOLAR_BODY_SPECS } from './celestialBodies.js';
 
 const DEG2RAD = Math.PI / 180;
@@ -368,6 +368,8 @@ export class UniverseEngine {
     glCanvas,
     hudCanvas,
     canopyEl,
+    leftMfdCanvas,
+    rightMfdCanvas,
     cosmology,
     anchors,
     onSelectObject,
@@ -381,6 +383,8 @@ export class UniverseEngine {
     this.glCanvas = glCanvas;
     this.hudCanvas = hudCanvas;
     this.canopyEl = canopyEl || null;
+    this.leftMfdCanvas = leftMfdCanvas || null;
+    this.rightMfdCanvas = rightMfdCanvas || null;
     this.hudCtx = hudCanvas.getContext('2d');
     this.cosmo = cosmology;
     this.anchors = anchors || [];
@@ -438,6 +442,7 @@ export class UniverseEngine {
     this.pilot = {
       active: false,
       canopyVisible: true,
+      canopyMode: 'full', // 'full' | 'visor' | 'off'
       pos: new THREE.Vector3(0, 8, 52),
       quat: new THREE.Quaternion(),
       vel: new THREE.Vector3(),
@@ -1909,20 +1914,73 @@ export class UniverseEngine {
     const pitchDeg = Math.asin(Math.max(-1, Math.min(1, nose.y))) * RAD2DEG;
     const euler = new THREE.Euler().setFromQuaternion(p.quat, 'YXZ');
 
+    const invQ = p.quat.clone().invert();
+
+    // Ship-local velocity vector (for real Newtonian Flight-Path Vector marker on glass combiner!)
+    const localVelVec = p.vel.clone().applyQuaternion(invQ);
+    const localVel = [localVelVec.x, localVelVec.y, localVelVec.z];
+
+    // Live solar specular glare direction (makes canopy glass & metallic glare-shield react to Sun!)
+    let sunGlare = { x: 0.25, y: 0.22, strength: 0.14 };
+    if (this.mode === 'log' && this.bodies?.sunWorldPos) {
+      const toSun = this.bodies.sunWorldPos.clone().sub(p.pos);
+      const sunDist = toSun.length();
+      if (sunDist > 0.01) {
+        const sunLocal = toSun.normalize().applyQuaternion(invQ);
+        const facing = Math.max(0, -sunLocal.z);
+        const proximity = Math.max(0.15, Math.min(1, 36 / Math.max(4, sunDist)));
+        sunGlare = {
+          x: Math.max(-1, Math.min(1, sunLocal.x)),
+          y: Math.max(-1, Math.min(1, -sunLocal.y)),
+          strength: Math.min(1, 0.12 + facing * proximity * 0.88),
+        };
+      }
+    }
+
     // Camera-local vector to locked target (for off-screen steering chevron & heading diamond!)
     let targetDirLocal = null;
     let targetBearingDeg = null;
+    let targetRangeScene = null;
     if (this.selectedObject) {
       const tWorld = this.getLive3DPosition(this.selectedObject);
       const delta = tWorld.clone().sub(p.pos);
-      if (delta.lengthSq() > 1e-4) {
-        const normWorld = delta.clone().normalize();
+      const dLen = delta.length();
+      targetRangeScene = dLen;
+      if (dLen > 0.01) {
+        const normWorld = delta.clone().divideScalar(dLen);
         targetBearingDeg = ((Math.atan2(-normWorld.z, normWorld.x) * RAD2DEG) % 360 + 360) % 360;
-        const invQ = p.quat.clone().invert();
         const localDir = normWorld.applyQuaternion(invQ);
         targetDirLocal = [localDir.x, localDir.y, localDir.z];
       }
     }
+
+    // 3D Proximity Spatial Scanner blips for Left Cockpit MFD (up to 16 nearest landmarks in ship-local coords!)
+    const radarBlips = [];
+    const scanRadius = this.mode === 'log' ? (p.pos.length() < 36 ? 34 : 72) : 95;
+    for (let i = 0; i < this.enrichedAnchors.length; i++) {
+      const a = this.enrichedAnchors[i];
+      const pos3 = this.getLive3DPosition(a);
+      const delta = pos3.clone().sub(p.pos);
+      const d = delta.length();
+      const isTarget = a === this.selectedObject;
+      if (!isTarget && d > scanRadius) continue;
+      const loc = delta.applyQuaternion(invQ);
+      // Compress radial distance smoothly so nearby worlds & distant locked targets both sit inside the scanner sphere
+      const rNorm = Math.min(0.96, d / Math.max(8, scanRadius));
+      const invD = d > 1e-4 ? 1 / d : 0;
+      radarBlips.push({
+        x: loc.x * invD * rNorm,
+        y: loc.y * invD * rNorm,
+        z: loc.z * invD * rNorm, // -Z is straight ahead of nose!
+        dist: d,
+        color: a.color || '#00e5ff',
+        isTarget,
+        isSolar: a.category === 'SOLAR',
+        name: a.name,
+      });
+    }
+    radarBlips.sort((a, b) => (b.isTarget - a.isTarget) || (a.dist - b.dist));
+    if (radarBlips.length > 16) radarBlips.length = 16;
 
     const telemetry = {
       headingDeg,
@@ -1936,14 +1994,21 @@ export class UniverseEngine {
       autopilot: Boolean(p.autopilot),
       speedNorm: Math.min(1, sceneSpeed / 48),
       speedLabel,
+      localVel,
+      sunGlare,
       shipLookbackYr: shipDesc.lookbackYr,
       shipComovingLy: shipDesc.comovingLy,
       shipZ: shipDesc.z,
       shipRecessionC: shipDesc.recessionVoverC,
+      shipCmbTempK: shipDesc.cmbTempK,
       lookbackFrac: Math.min(1, shipDesc.lookbackGyr / Math.max(1, this.cosmo.ageGyr)),
       eraName: era.shortName,
       targetDirLocal,
       targetBearingDeg,
+      targetRangeScene,
+      radarBlips,
+      canopyMode: p.canopyMode || 'full',
+      now,
     };
 
     p.lastTelemetry = telemetry;
@@ -2624,6 +2689,11 @@ export class UniverseEngine {
         ctx.stroke();
       }
 
+      // Keep floating landmark labels clear of the physical lower cockpit flight deck in Full Cockpit mode!
+      if (this.pilot.active && this.pilot.canopyMode === 'full' && !isSel && sc.sy > this.height - 178) {
+        continue;
+      }
+
       const wantLabel = isSel || isHov || (this.layers.labels && inSlice && placedLabels < maxLabels);
       if (wantLabel) {
         const label = a.name.toUpperCase();
@@ -2681,9 +2751,14 @@ export class UniverseEngine {
 
     this._drawActivePings(ctx, theme, now, (obj) => this._project3DToScreen(this.getLive3DPosition(obj)));
 
-    // 4. Holographic 6-DOF Starship Pilot Avionics Overlay
+    // 4. Holographic 6-DOF Starship Pilot Avionics Overlay + Diegetic Cockpit MFDs
     if (this.pilot.active && this.pilot.lastTelemetry) {
-      drawPilotAvionics(ctx, this.width, this.height, this.pilot.lastTelemetry, selectedScreen, this.selectedObject, now);
+      if (this.pilot.canopyMode !== 'off') {
+        drawPilotAvionics(ctx, this.width, this.height, this.pilot.lastTelemetry, selectedScreen, this.selectedObject, now);
+      }
+      if (this.pilot.canopyMode === 'full') {
+        drawCockpitMfds(this.leftMfdCanvas, this.rightMfdCanvas, this.pilot.lastTelemetry, this.selectedObject, this.cosmo, now);
+      }
     }
   }
 
@@ -3136,15 +3211,19 @@ export class UniverseEngine {
     const q = (query || '').trim().toLowerCase();
     if (!q) return null;
 
-    // 1. Exact or substring match in curated anchors first
+    // 1. Exact, then primary name, then altName/id/scaleTag match in curated anchors
     const exact = this.enrichedAnchors.find(
       (a) => a.id.toLowerCase() === q || a.name.toLowerCase() === q
     );
     if (exact) return exact;
 
+    const nameMatch = this.enrichedAnchors.find(
+      (a) => a.name.toLowerCase().includes(q)
+    );
+    if (nameMatch) return nameMatch;
+
     const partial = this.enrichedAnchors.find(
       (a) =>
-        a.name.toLowerCase().includes(q) ||
         a.altName.toLowerCase().includes(q) ||
         a.id.toLowerCase().includes(q) ||
         a.scaleTag.toLowerCase().includes(q)

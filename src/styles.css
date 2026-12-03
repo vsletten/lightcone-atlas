@@ -458,82 +458,247 @@ body.crt-enabled .crt-overlay { opacity: 1; }
 #cosmosHudCanvas { z-index: 4; pointer-events: none; }
 
 /* ==========================================================================
-   MILLENNIUM FALCON-INSPIRED RADIAL STARSHIP VIEWPORT CANOPY & COCKPIT BAR
+   FUTURISTIC DEEP-SPACE STARSHIP VIEWPORT CANOPY, 3D MFDs & FLIGHT DECK
    ========================================================================== */
 .falcon-canopy {
   --canopy-x: 0px;
   --canopy-y: 0px;
+  --deck-x: 0px;
+  --deck-y: 0px;
   --canopy-roll: 0deg;
   --warp-glow: 0;
+  --sun-glow: 0.14;
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 6;
   pointer-events: none;
   overflow: hidden;
   opacity: 1;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.28s ease;
 }
-.falcon-canopy-svg {
+.falcon-canopy[data-canopy-mode="visor"],
+.falcon-canopy[data-canopy-mode="off"] {
+  opacity: 0;
+}
+
+/* Depth Plane 1: Sculpted Armored Multi-Pane Panoramic Canopy */
+.canopy-frame-svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
-  transform-origin: 50% 48%;
-  transform: scale(1.045) translate3d(var(--canopy-x), var(--canopy-y), 0) rotate(var(--canopy-roll));
+  transform-origin: 50% 46%;
+  transform: scale(1.032) translate3d(var(--canopy-x), var(--canopy-y), 0) rotate(var(--canopy-roll));
   will-change: transform;
+}
+.canopy-glass-fx {
+  opacity: calc(0.75 + var(--sun-glow) * 0.65);
+}
+.canopy-warp-bloom {
+  opacity: calc(var(--warp-glow) * 0.92);
 }
 .canopy-rim-glow {
   stroke: var(--accent);
-  stroke-opacity: calc(0.55 + var(--warp-glow) * 0.45);
+  stroke-opacity: calc(0.42 + var(--warp-glow) * 0.55);
+}
+.falcon-canopy.is-warping .canopy-rim-glow {
+  stroke: var(--warn);
 }
 .canopy-led-accent { fill: var(--accent); }
 .canopy-led-ok { fill: var(--ok); }
 .canopy-led-warn { fill: var(--warn); }
+.canopy-led-warp { fill: #33455a; transition: fill 0.18s ease; }
+.falcon-canopy.is-warping .canopy-led-warp { fill: var(--warn); }
+.falcon-canopy.is-warping .canopy-txt-warp { fill: var(--warn); }
 
+/* Depth Plane 2: Foreground Sculpted Titanium Glare-Shield & Angled MFD Wings (1.45x Parallax!) */
+.cockpit-deck {
+  position: absolute;
+  left: -18px;
+  right: -18px;
+  bottom: 54px;
+  height: 158px;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  transform: translate3d(var(--deck-x), var(--deck-y), 0) rotate(calc(var(--canopy-roll) * 0.55));
+  will-change: transform;
+}
+.cockpit-deck-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 -6px 14px rgba(0, 0, 0, 0.72));
+}
+
+/* Twin 3D-Canted Angled Multi-Function Display (MFD) Instrument Bays */
+.mfd-bay {
+  position: absolute;
+  bottom: 10px;
+  width: 266px;
+  height: 132px;
+  perspective: 760px;
+}
+.mfd-left { left: 32px; }
+.mfd-right { right: 32px; }
+
+.mfd-bezel {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 6px 6px;
+  background: linear-gradient(168deg, #162234 0%, #0a101b 45%, #05080f 100%);
+  border: 1px solid rgba(var(--accent-rgb), 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(160, 232, 255, 0.24),
+    inset 0 0 18px rgba(0, 0, 0, 0.8),
+    0 6px 20px rgba(0, 0, 0, 0.7);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
+}
+.mfd-left .mfd-bezel {
+  transform: rotateY(11deg) rotateX(6deg);
+  transform-origin: left bottom;
+}
+.mfd-right .mfd-bezel {
+  transform: rotateY(-11deg) rotateX(6deg);
+  transform-origin: right bottom;
+}
+.falcon-canopy.is-warping .mfd-bezel {
+  border-color: rgba(var(--warn-rgb), 0.72);
+}
+
+.mfd-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 4px 4px;
+  border-bottom: 1px solid rgba(var(--accent-rgb), 0.22);
+  margin-bottom: 4px;
+  flex-shrink: 0;
+}
+.mfd-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+.falcon-canopy.is-warping .mfd-dot {
+  background: var(--warn);
+  box-shadow: 0 0 8px var(--warn);
+}
+.mfd-title {
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: var(--text-dim);
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mfd-tag {
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  padding: 1px 4px;
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+}
+.falcon-canopy.is-warping .mfd-tag {
+  color: var(--warn);
+  background: rgba(var(--warn-rgb), 0.18);
+  border-color: rgba(var(--warn-rgb), 0.55);
+}
+
+.mfd-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: radial-gradient(ellipse at 50% 45%, #071426 0%, #02060d 100%);
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  overflow: hidden;
+}
+/* Subtle diegetic MFD scanline sheen */
+.mfd-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 229, 255, 0.03) 0px, rgba(0, 229, 255, 0.03) 1px, transparent 1px, transparent 3px),
+    linear-gradient(125deg, rgba(165, 238, 255, 0.09) 0%, transparent 38%);
+}
+.mfd-screen canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Integrated Center Flight Bridge Console (physically seated in glare-shield dip!) */
 .cockpit-bar {
   position: absolute;
   left: 50%;
-  bottom: 64px;
+  bottom: 62px;
   transform: translateX(-50%);
   z-index: 20;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
-  background: rgba(3, 10, 22, 0.94);
-  border: 1px solid var(--border-bright);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
-  max-width: calc(100% - 24px);
-  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 14px 5px;
+  background: linear-gradient(180deg, rgba(12, 20, 34, 0.94) 0%, rgba(4, 8, 16, 0.97) 100%);
+  border: 1px solid rgba(var(--accent-rgb), 0.42);
+  border-bottom: none;
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(160, 235, 255, 0.22),
+    0 -4px 18px rgba(0, 0, 0, 0.65);
+  max-width: min(600px, calc(100% - 24px));
+}
+.cockpit-console-row {
+  display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
 }
 .cockpit-btn {
-  border: 1px solid var(--border);
-  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(var(--accent-rgb), 0.34);
+  background: linear-gradient(180deg, rgba(20, 34, 54, 0.85) 0%, rgba(7, 13, 24, 0.92) 100%);
   color: var(--text-main);
-  padding: 3.5px 8px;
+  padding: 4px 10px;
   font: 700 9px/1.1 inherit;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
   transition: all 0.14s;
 }
 .cockpit-btn:hover, .cockpit-btn.active {
   border-color: var(--accent);
   color: var(--accent);
-  background: var(--accent-soft);
+  background: rgba(var(--accent-rgb), 0.16);
+  box-shadow: inset 0 1px 0 rgba(var(--accent-rgb), 0.4), 0 0 10px rgba(var(--accent-rgb), 0.2);
 }
 .cockpit-btn.warp-btn {
-  border-color: rgba(var(--warn-rgb), 0.65);
+  border-color: rgba(var(--warn-rgb), 0.72);
   color: var(--warn);
-  background: rgba(var(--warn-rgb), 0.12);
+  background: linear-gradient(180deg, rgba(var(--warn-rgb), 0.22) 0%, rgba(var(--warn-rgb), 0.08) 100%);
 }
 .cockpit-btn.warp-btn:hover {
   background: var(--warn);
   color: #02040a;
-  box-shadow: 0 0 12px rgba(var(--warn-rgb), 0.45);
+  box-shadow: 0 0 14px rgba(var(--warn-rgb), 0.55);
 }
 .cockpit-btn.exit-btn {
-  border-color: rgba(var(--crit-rgb), 0.5);
+  border-color: rgba(var(--crit-rgb), 0.55);
   color: var(--crit);
 }
 .cockpit-btn.exit-btn:hover {
@@ -541,14 +706,19 @@ body.crt-enabled .crt-overlay { opacity: 1; }
   color: #ffffff;
 }
 .cockpit-hint {
-  font-size: 8.5px;
+  font-size: 8px;
   color: var(--text-dim);
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
-  padding-left: 4px;
-  border-left: 1px solid var(--border);
+  opacity: 0.82;
 }
-@media (max-width: 1120px) {
+@media (max-width: 1220px) {
+  .mfd-bay { width: 214px; height: 118px; }
+  .mfd-left { left: 18px; }
+  .mfd-right { right: 18px; }
+}
+@media (max-width: 1020px) {
+  .mfd-bay { display: none; }
   .cockpit-hint { display: none; }
 }
 

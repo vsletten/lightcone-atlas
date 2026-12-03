@@ -47,6 +47,7 @@ const state = {
   prePilotLeft: false,
   prePilotRight: false,
   canopyVisible: true,
+  canopyMode: 'full',
   cinemaPlaying: false,
   cinemaDir: 1,
   activeBookmarkIdx: SCALE_BOOKMARKS.length - 1,
@@ -89,6 +90,8 @@ const engine = new UniverseEngine({
   glCanvas,
   hudCanvas,
   canopyEl: $('falconCanopy'),
+  leftMfdCanvas: $('cockpitLeftMfd'),
+  rightMfdCanvas: $('cockpitRightMfd'),
   cosmology: cosmo,
   anchors: COSMIC_ANCHORS,
   onSelectObject: (obj) => selectTarget(obj, { fly: false }),
@@ -611,12 +614,12 @@ function setPilotMode(active) {
     $('layerSwitchboard').classList.add('hidden');
     document.querySelector('.map-hud-br')?.classList.add('hidden');
     $('cockpitBar')?.classList.remove('hidden');
-    $('falconCanopy')?.classList.toggle('hidden', !state.canopyVisible);
     $('btnPilotMode')?.classList.add('active');
     engine.setPilotMode(true);
+    setCanopyMode(state.canopyMode || 'full');
     sfx.cockpitToggle(true);
     updateProjectionBanner();
-    appendLog('OK', 'STARSHIP PILOT BRIDGE ONLINE — WASD THRUST · Q/E ROLL · SPACE/C VERTICAL · SHIFT HYPERDRIVE · K CANOPY.');
+    appendLog('OK', 'STARSHIP BRIDGE ONLINE — WASD THRUST · Q/E ROLL · SPACE/C VERTICAL · SHIFT HYPERDRIVE · K COCKPIT MODE.');
   } else {
     engine.setPilotMode(false);
     $('cockpitBar')?.classList.add('hidden');
@@ -633,16 +636,33 @@ function setPilotMode(active) {
   syncUrlState();
 }
 
-function setCanopyVisible(visible) {
-  state.canopyVisible = Boolean(visible);
-  if (engine.pilot.active) {
-    $('falconCanopy')?.classList.toggle('hidden', !state.canopyVisible);
+function setCanopyMode(mode) {
+  const valid = ['full', 'visor', 'off'];
+  const next = valid.includes(mode) ? mode : 'full';
+  state.canopyMode = next;
+  state.canopyVisible = next === 'full';
+  engine.pilot.canopyMode = next;
+  engine.pilot.canopyVisible = next === 'full';
+
+  const canopyEl = $('falconCanopy');
+  if (canopyEl) {
+    canopyEl.dataset.canopyMode = next;
+    if (engine.pilot.active) {
+      canopyEl.classList.toggle('hidden', next !== 'full');
+    }
   }
   const btn = $('btnToggleCanopy');
   if (btn) {
-    btn.classList.toggle('active', state.canopyVisible);
-    btn.textContent = state.canopyVisible ? 'CANOPY ON' : 'CANOPY OFF';
+    btn.classList.toggle('active', next !== 'off');
+    const labels = { full: 'COCKPIT: FULL', visor: 'COCKPIT: VISOR', off: 'COCKPIT: OFF' };
+    btn.textContent = labels[next];
   }
+}
+
+function cycleCanopyMode() {
+  const order = ['full', 'visor', 'off'];
+  const idx = order.indexOf(state.canopyMode || 'full');
+  setCanopyMode(order[(idx + 1) % order.length]);
 }
 
 function setConeMetric(metric) {
@@ -774,9 +794,10 @@ function executeCommand(raw) {
     return;
   }
   if (cmd === 'canopy') {
-    if (argLower === 'off') setCanopyVisible(false);
-    else if (argLower === 'on') setCanopyVisible(true);
-    else setCanopyVisible(!state.canopyVisible);
+    if (argLower === 'off') setCanopyMode('off');
+    else if (argLower === 'visor' || argLower === 'lite') setCanopyMode('visor');
+    else if (argLower === 'on' || argLower === 'full') setCanopyMode('full');
+    else cycleCanopyMode();
     return;
   }
   if (cmd === 'warp') {
@@ -981,7 +1002,7 @@ function bindUI() {
   $('btnExitPilot')?.addEventListener('click', () => setPilotMode(false));
   $('btnToggleCanopy')?.addEventListener('click', () => {
     sfx.click();
-    setCanopyVisible(!state.canopyVisible);
+    cycleCanopyMode();
   });
   $('btnPointerLock')?.addEventListener('click', () => {
     sfx.click();
@@ -1174,7 +1195,7 @@ function bindUI() {
 
     // Always-available Pilot Mode / Canopy / CLI / Sidebar toggles
     if (key === 'p') { setPilotMode(!engine.pilot.active); return; }
-    if (key === 'k' && engine.pilot.active) { sfx.click(); setCanopyVisible(!state.canopyVisible); return; }
+    if (key === 'k' && engine.pilot.active) { sfx.click(); cycleCanopyMode(); return; }
     if (key === 'l' && engine.pilot.active) { sfx.click(); engine.togglePointerLock(); return; }
     if (e.key === '/') { e.preventDefault(); cmdInput.focus(); return; }
     if (e.key === '[') { toggleLeftSidebar(); return; }

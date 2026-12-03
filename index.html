@@ -185,113 +185,248 @@
         <canvas id="cosmosGlCanvas"></canvas>
         <canvas id="cosmosHudCanvas"></canvas>
 
-        <!-- MILLENNIUM FALCON-INSPIRED RADIAL STARSHIP VIEWPORT CANOPY (TOGGLEABLE IN PILOT MODE [K]) -->
-        <div class="falcon-canopy hidden" id="falconCanopy" aria-hidden="true">
-          <svg class="falcon-canopy-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+        <!-- FUTURISTIC DEEP-SPACE STARSHIP VIEWPORT CANOPY & FLIGHT DECK (TOGGLEABLE IN PILOT MODE [K]) -->
+        <div class="falcon-canopy hidden" id="falconCanopy" data-canopy-mode="full" aria-hidden="true">
+          <!-- DEPTH PLANE 1: SCULPTED ARMORED MULTI-PANE PANORAMIC CANOPY & OVERHEAD AVIONICS ARCH -->
+          <svg class="canopy-frame-svg" viewBox="0 0 1600 900" preserveAspectRatio="none">
             <defs>
-              <!-- Brushed dark Corellian hull alloy gradients -->
-              <linearGradient id="hullMetalH" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#05080f" stop-opacity="0.96"/>
-                <stop offset="50%" stop-color="#141e2e" stop-opacity="0.92"/>
-                <stop offset="100%" stop-color="#05080f" stop-opacity="0.96"/>
+              <!-- Brushed Titanium / Carbon-Ceramic Hull Alloy Shaders -->
+              <linearGradient id="hullAlloyV" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#1e2a3c"/>
+                <stop offset="28%" stop-color="#0e1624"/>
+                <stop offset="72%" stop-color="#070c16"/>
+                <stop offset="100%" stop-color="#03060c"/>
               </linearGradient>
-              <linearGradient id="hullMetalV" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#172233" stop-opacity="0.94"/>
-                <stop offset="45%" stop-color="#0a101b" stop-opacity="0.96"/>
-                <stop offset="100%" stop-color="#04070d" stop-opacity="0.98"/>
+              <linearGradient id="hullAlloyH" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#060b14"/>
+                <stop offset="22%" stop-color="#182334"/>
+                <stop offset="50%" stop-color="#223147"/>
+                <stop offset="78%" stop-color="#141e2e"/>
+                <stop offset="100%" stop-color="#050910"/>
               </linearGradient>
-              <radialGradient id="glassVignette" cx="50%" cy="48%" r="64%">
+              <linearGradient id="pillarLeftGrad" x1="0" y1="0" x2="1" y2="0.15">
+                <stop offset="0%" stop-color="#050912"/>
+                <stop offset="42%" stop-color="#141e2f"/>
+                <stop offset="78%" stop-color="#24354c"/>
+                <stop offset="92%" stop-color="#101826"/>
+                <stop offset="100%" stop-color="#05080f"/>
+              </linearGradient>
+              <linearGradient id="pillarRightGrad" x1="1" y1="0" x2="0" y2="0.15">
+                <stop offset="0%" stop-color="#050912"/>
+                <stop offset="42%" stop-color="#141e2f"/>
+                <stop offset="78%" stop-color="#24354c"/>
+                <stop offset="92%" stop-color="#101826"/>
+                <stop offset="100%" stop-color="#05080f"/>
+              </linearGradient>
+              <linearGradient id="overheadGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#03060c"/>
+                <stop offset="55%" stop-color="#0e1726"/>
+                <stop offset="88%" stop-color="#1c2b40"/>
+                <stop offset="100%" stop-color="#080e18"/>
+              </linearGradient>
+              <linearGradient id="bevelSheen" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#9ee8ff" stop-opacity="0.55"/>
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="0.18"/>
+                <stop offset="100%" stop-color="#58b8ff" stop-opacity="0.35"/>
+              </linearGradient>
+              <!-- Subtle Optical Curved Quartz Glass Reflection Streaks -->
+              <linearGradient id="glassSpecularL" x1="0" y1="0" x2="1" y2="0.85">
+                <stop offset="0%" stop-color="#8ce8ff" stop-opacity="0.09"/>
+                <stop offset="22%" stop-color="#ffffff" stop-opacity="0.045"/>
+                <stop offset="48%" stop-color="#8ce8ff" stop-opacity="0.0"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="glassSpecularR" x1="1" y1="0" x2="0" y2="0.85">
+                <stop offset="0%" stop-color="#8ce8ff" stop-opacity="0.08"/>
+                <stop offset="24%" stop-color="#ffffff" stop-opacity="0.038"/>
+                <stop offset="50%" stop-color="#8ce8ff" stop-opacity="0.0"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+              </linearGradient>
+              <radialGradient id="canopyPeripheralVig" cx="50%" cy="46%" r="66%">
                 <stop offset="68%" stop-color="#000000" stop-opacity="0"/>
-                <stop offset="92%" stop-color="#02060e" stop-opacity="0.32"/>
+                <stop offset="90%" stop-color="#030916" stop-opacity="0.34"/>
                 <stop offset="100%" stop-color="#010308" stop-opacity="0.72"/>
               </radialGradient>
-              <linearGradient id="glassSheen" x1="0" y1="0" x2="0.8" y2="1">
-                <stop offset="0%" stop-color="#7fe8ff" stop-opacity="0.06"/>
-                <stop offset="30%" stop-color="#ffffff" stop-opacity="0.015"/>
-                <stop offset="60%" stop-color="#000000" stop-opacity="0"/>
-                <stop offset="100%" stop-color="#7fe8ff" stop-opacity="0.035"/>
-              </linearGradient>
-              <mask id="canopyMask">
-                <rect width="1600" height="900" fill="white"/>
-                <!-- Main panoramic dome glass opening -->
-                <ellipse cx="800" cy="436" rx="732" ry="432" fill="black"/>
-              </mask>
+              <radialGradient id="warpEdgeBloom" cx="50%" cy="48%" r="60%">
+                <stop offset="62%" stop-color="#ffb000" stop-opacity="0"/>
+                <stop offset="88%" stop-color="#00e5ff" stop-opacity="0.16"/>
+                <stop offset="100%" stop-color="#ffb000" stop-opacity="0.32"/>
+              </radialGradient>
             </defs>
 
-            <!-- Subtle curved canopy glass sheen & peripheral depth vignette -->
-            <rect width="1600" height="900" fill="url(#glassSheen)"/>
-            <rect width="1600" height="900" fill="url(#glassVignette)"/>
+            <!-- Optical Armored Glass Reflections & Subtle Peripheral Pressure-Seal Tint -->
+            <g class="canopy-glass-fx">
+              <rect width="1600" height="900" fill="url(#canopyPeripheralVig)"/>
+              <!-- Left & Right Faceted Corner Pane Specular Reflections -->
+              <polygon points="0,78 232,58 122,404 0,432" fill="url(#glassSpecularL)"/>
+              <polygon points="1600,78 1368,58 1478,404 1600,432" fill="url(#glassSpecularR)"/>
+              <!-- Subtle diagonal canopy quartz sheen streak (top-left to upper-mid) -->
+              <polygon points="270,54 395,54 225,310 170,310" fill="#a8ecff" opacity="0.022"/>
+              <polygon points="1220,54 1310,54 1425,260 1378,260" fill="#a8ecff" opacity="0.018"/>
+              <!-- Hyperdrive Peripheral Edge-Glow (driven dynamically by --warp-glow!) -->
+              <rect class="canopy-warp-bloom" width="1600" height="900" fill="url(#warpEdgeBloom)"/>
+            </g>
 
-            <!-- Outer curved armored cockpit bulkhead ring -->
-            <rect width="1600" height="900" fill="url(#hullMetalV)" mask="url(#canopyMask)"/>
+            <!-- OUTER SIDE-BAY STRUCTURAL BULKHEADS & FACETED WINDOW RIBS -->
+            <g class="canopy-structure">
+              <!-- Outer Top-Left & Top-Right Armored Corner Gussets -->
+              <path d="M 0,0 L 290,0 L 240,60 L 0,104 Z" fill="url(#overheadGrad)"/>
+              <path d="M 1600,0 L 1310,0 L 1360,60 L 1600,104 Z" fill="url(#overheadGrad)"/>
 
-            <!-- Iconic Millennium Falcon radial nose-cone glass struts radiating from central oculus! -->
-            <g class="canopy-struts">
-              <!-- Inner glazed nose-cone oculus ring (ultra-sleek 7px metallic bezel) -->
-              <ellipse cx="800" cy="436" rx="318" ry="248" fill="none" stroke="url(#hullMetalV)" stroke-width="8" opacity="0.82"/>
-              <ellipse cx="800" cy="436" rx="318" ry="248" fill="none" class="canopy-rim-glow" stroke-width="1.2" opacity="0.52"/>
-              <ellipse cx="800" cy="436" rx="312" ry="243" fill="none" stroke="#364a63" stroke-width="0.8" opacity="0.45"/>
+              <!-- Sleek Overhead Panoramic Arch & Recessed Avionics Bridge Pod -->
+              <path d="M 0,0 L 1600,0 L 1600,66 L 1358,56 L 1220,38 L 1068,52 L 532,52 L 380,38 L 242,56 L 0,66 Z" fill="url(#overheadGrad)"/>
+              <!-- Recessed Overhead Center Canopy Instrumentation Lip -->
+              <path d="M 526,0 L 1074,0 L 1044,44 L 556,44 Z" fill="#070d18" stroke="#22354f" stroke-width="1.2"/>
+              <!-- Machined Overhead Structural Ribs -->
+              <line x1="556" y1="44" x2="1044" y2="44" class="canopy-rim-glow" stroke-width="1.4"/>
+              <path d="M 242,56 L 380,38 L 532,52" fill="none" stroke="url(#bevelSheen)" stroke-width="1.3"/>
+              <path d="M 1358,56 L 1220,38 L 1068,52" fill="none" stroke="url(#bevelSheen)" stroke-width="1.3"/>
 
-              <!-- Upper-left radial strut (142 deg) -->
-              <polygon points="562,272 574,258 175,-20 120,-20" fill="url(#hullMetalH)"/>
-              <line x1="562" y1="272" x2="120" y2="-20" class="canopy-rim-glow" stroke-width="1.1" opacity="0.48"/>
-              <line x1="574" y1="258" x2="175" y2="-20" stroke="#334862" stroke-width="0.9" opacity="0.5"/>
+              <!-- Overhead Micro Status Annunciators (Symmetrically Seated Inside Center Overhead Pod!) -->
+              <g class="canopy-annunciators" font-family="'SF Mono', Menlo, monospace" font-size="8" font-weight="700" letter-spacing="0.9">
+                <!-- Left Overhead Annunciator Strip -->
+                <rect x="574" y="13" width="136" height="20" rx="2" fill="#030710" stroke="#1d3048" stroke-width="1"/>
+                <rect x="581" y="18.5" width="6" height="9" rx="1" class="canopy-led-ok"/>
+                <text x="592" y="26" fill="#7aa6c8">PRESS</text>
+                <rect x="644" y="18.5" width="6" height="9" rx="1" class="canopy-led-accent"/>
+                <text x="655" y="26" fill="#8fd6ff">6-DOF</text>
 
-              <!-- Upper-right radial strut (38 deg) -->
-              <polygon points="1038,272 1026,258 1425,-20 1480,-20" fill="url(#hullMetalH)"/>
-              <line x1="1038" y1="272" x2="1480" y2="-20" class="canopy-rim-glow" stroke-width="1.1" opacity="0.48"/>
-              <line x1="1026" y1="258" x2="1425" y2="-20" stroke="#334862" stroke-width="0.9" opacity="0.5"/>
+                <!-- Center Bridge Hull Stamp -->
+                <text x="800" y="25.5" text-anchor="middle" fill="#466586" font-size="7.5" letter-spacing="2.2">LC-IV // BRIDGE</text>
 
-              <!-- Mid-left horizontal-taper radial strut -->
-              <polygon points="484,424 484,442 -30,492 -30,452" fill="url(#hullMetalV)"/>
-              <line x1="484" y1="424" x2="-30" y2="452" class="canopy-rim-glow" stroke-width="1.0" opacity="0.45"/>
-              <line x1="484" y1="442" x2="-30" y2="492" stroke="#334862" stroke-width="0.9" opacity="0.5"/>
-
-              <!-- Mid-right horizontal-taper radial strut -->
-              <polygon points="1116,424 1116,442 1630,492 1630,452" fill="url(#hullMetalV)"/>
-              <line x1="1116" y1="424" x2="1630" y2="452" class="canopy-rim-glow" stroke-width="1.0" opacity="0.45"/>
-              <line x1="1116" y1="442" x2="1630" y2="492" stroke="#334862" stroke-width="0.9" opacity="0.5"/>
-
-              <!-- Lower-left diagonal console rib -->
-              <polygon points="562,600 578,614 235,920 175,920" fill="url(#hullMetalH)"/>
-              <line x1="562" y1="600" x2="175" y2="920" class="canopy-rim-glow" stroke-width="1.0" opacity="0.45"/>
-
-              <!-- Lower-right diagonal console rib -->
-              <polygon points="1038,600 1022,614 1365,920 1425,920" fill="url(#hullMetalH)"/>
-              <line x1="1038" y1="600" x2="1425" y2="920" class="canopy-rim-glow" stroke-width="1.0" opacity="0.45"/>
-
-              <!-- Top center vertical overhead spine strut -->
-              <polygon points="790,188 810,188 818,-20 782,-20" fill="url(#hullMetalH)"/>
-              <line x1="790" y1="188" x2="782" y2="-20" class="canopy-rim-glow" stroke-width="0.9" opacity="0.4"/>
-              <line x1="810" y1="188" x2="818" y2="-20" class="canopy-rim-glow" stroke-width="0.9" opacity="0.4"/>
-
-              <!-- Sleek recessed lower bridge console brow -->
-              <path d="M -20 845 Q 340 765 560 806 L 620 835 L 980 835 L 1040 806 Q 1260 765 1620 845 L 1620 920 L -20 920 Z" fill="url(#hullMetalV)" opacity="0.94"/>
-              <path d="M -20 845 Q 340 765 560 806 L 620 835 L 980 835 L 1040 806 Q 1260 765 1620 845" fill="none" class="canopy-rim-glow" stroke-width="1.4" opacity="0.58"/>
-
-              <!-- Outer dome rim bevel highlight -->
-              <ellipse cx="800" cy="436" rx="732" ry="432" fill="none" class="canopy-rim-glow" stroke-width="1.6" opacity="0.5"/>
-
-              <!-- Subtle bridge status console micro-LEDs on lower left & right cowling -->
-              <g opacity="0.72">
-                <rect x="242" y="818" width="22" height="4" rx="1" class="canopy-led-accent"/>
-                <rect x="270" y="818" width="14" height="4" rx="1" class="canopy-led-ok"/>
-                <rect x="290" y="818" width="10" height="4" rx="1" class="canopy-led-warn"/>
-                <rect x="1298" y="818" width="10" height="4" rx="1" class="canopy-led-warn"/>
-                <rect x="1314" y="818" width="14" height="4" rx="1" class="canopy-led-ok"/>
-                <rect x="1334" y="818" width="22" height="4" rx="1" class="canopy-led-accent"/>
+                <!-- Right Overhead Annunciator Strip -->
+                <rect x="890" y="13" width="136" height="20" rx="2" fill="#030710" stroke="#1d3048" stroke-width="1"/>
+                <rect x="897" y="18.5" width="6" height="9" rx="1" class="canopy-led-accent"/>
+                <text x="908" y="26" fill="#8fd6ff">4D-NAV</text>
+                <rect x="965" y="18.5" width="6" height="9" rx="1" class="canopy-led-warp"/>
+                <text x="976" y="26" class="canopy-txt-warp" fill="#8fa8be">WARP</text>
               </g>
+
+              <!-- LEFT PRIMARY SCULPTED A-PILLAR (FACETED ARMORED STRUCTURAL STRUT) -->
+              <g class="pillar-left">
+                <!-- Main beveled structural body -->
+                <polygon points="212,52 252,55 130,406 206,775 162,792 86,408" fill="url(#pillarLeftGrad)"/>
+                <!-- Recessed dark pressure-gasket channel -->
+                <polyline points="247,58 126,406 200,768" fill="none" stroke="#02050a" stroke-width="5"/>
+                <!-- Crisp machined inner bevel highlight & quartz glass thickness edge -->
+                <polyline points="251,57 130,406 204,772" fill="none" class="canopy-rim-glow" stroke-width="1.4"/>
+                <polyline points="258,61 138,406 211,768" fill="none" stroke="#8be8ff" stroke-width="0.7" opacity="0.22"/>
+                <!-- Outer metallic flange highlight -->
+                <polyline points="212,53 88,408 162,790" fill="none" stroke="#2c415d" stroke-width="1.2" opacity="0.75"/>
+                <!-- Structural Knee Gusset Plate & Fastener Rivets -->
+                <polygon points="84,390 132,390 132,424 84,424" fill="#131e2e" stroke="#2a3f5c" stroke-width="1"/>
+                <circle cx="96" cy="400" r="2.2" fill="#3a5270"/>
+                <circle cx="96" cy="414" r="2.2" fill="#3a5270"/>
+                <circle cx="122" cy="407" r="2.5" class="canopy-led-accent" opacity="0.85"/>
+                <!-- Falcon-Inspired Radial Side-Window Cross-Ribs (Left Peripheral Bay) -->
+                <polygon points="86,401 86,419 0,446 0,418" fill="url(#hullAlloyV)"/>
+                <line x1="86" y1="401" x2="0" y2="418" class="canopy-rim-glow" stroke-width="1.0" opacity="0.55"/>
+                <polygon points="154,218 148,232 0,192 0,174" fill="url(#hullAlloyV)" opacity="0.92"/>
+                <line x1="154" y1="218" x2="0" y2="174" stroke="#304866" stroke-width="1"/>
+                <!-- Subtle Cockpit Interior Grab-Bar Contour -->
+                <path d="M 152,320 L 138,360 L 146,363" fill="none" stroke="#2f4562" stroke-width="2.2" stroke-linecap="round"/>
+              </g>
+
+              <!-- RIGHT PRIMARY SCULPTED A-PILLAR (MIRRORED FACETED ARMORED STRUT) -->
+              <g class="pillar-right">
+                <polygon points="1388,52 1348,55 1470,406 1394,775 1438,792 1514,408" fill="url(#pillarRightGrad)"/>
+                <polyline points="1353,58 1474,406 1400,768" fill="none" stroke="#02050a" stroke-width="5"/>
+                <polyline points="1349,57 1470,406 1396,772" fill="none" class="canopy-rim-glow" stroke-width="1.4"/>
+                <polyline points="1342,61 1462,406 1389,768" fill="none" stroke="#8be8ff" stroke-width="0.7" opacity="0.22"/>
+                <polyline points="1388,53 1512,408 1438,790" fill="none" stroke="#2c415d" stroke-width="1.2" opacity="0.75"/>
+                <!-- Structural Knee Gusset Plate & Fastener Rivets -->
+                <polygon points="1516,390 1468,390 1468,424 1516,424" fill="#131e2e" stroke="#2a3f5c" stroke-width="1"/>
+                <circle cx="1504" cy="400" r="2.2" fill="#3a5270"/>
+                <circle cx="1504" cy="414" r="2.2" fill="#3a5270"/>
+                <circle cx="1478" cy="407" r="2.5" class="canopy-led-accent" opacity="0.85"/>
+                <!-- Radial Side-Window Cross-Ribs (Right Peripheral Bay) -->
+                <polygon points="1514,401 1514,419 1600,446 1600,418" fill="url(#hullAlloyV)"/>
+                <line x1="1514" y1="401" x2="1600" y2="418" class="canopy-rim-glow" stroke-width="1.0" opacity="0.55"/>
+                <polygon points="1446,218 1452,232 1600,192 1600,174" fill="url(#hullAlloyV)" opacity="0.92"/>
+                <line x1="1446" y1="218" x2="1600" y2="174" stroke="#304866" stroke-width="1"/>
+                <path d="M 1448,320 L 1462,360 L 1454,363" fill="none" stroke="#2f4562" stroke-width="2.2" stroke-linecap="round"/>
+              </g>
+
+              <!-- Outer Left & Right Cabin Wall Edges -->
+              <rect x="0" y="0" width="16" height="900" fill="url(#hullAlloyH)"/>
+              <rect x="1584" y="0" width="16" height="900" fill="url(#hullAlloyH)"/>
             </g>
           </svg>
+
+          <!-- DEPTH PLANE 2: FOREGROUND SCULPTED TITANIUM GLARE-SHIELD & LIVE 3D-CANTED MFD WINGS -->
+          <div class="cockpit-deck" id="cockpitDeck">
+            <!-- Sculpted Carbon-Titanium Glare-Shield Silhouette & Glowing Piping -->
+            <svg class="cockpit-deck-svg" viewBox="0 0 1600 175" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="dashSurface" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#192537"/>
+                  <stop offset="22%" stop-color="#0c1320"/>
+                  <stop offset="68%" stop-color="#060a12"/>
+                  <stop offset="100%" stop-color="#020408"/>
+                </linearGradient>
+                <linearGradient id="dashHoodRim" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#22344d"/>
+                  <stop offset="25%" stop-color="#4e749b"/>
+                  <stop offset="50%" stop-color="#7cd4ff"/>
+                  <stop offset="75%" stop-color="#4e749b"/>
+                  <stop offset="100%" stop-color="#22344d"/>
+                </linearGradient>
+              </defs>
+              <!-- Sculpted Glare-Shield Body: Rises on Left/Right MFD Wings, Dips Low & Clean in Center! -->
+              <path d="M 0,32 L 265,10 L 380,62 L 510,94 L 1090,94 L 1220,62 L 1335,10 L 1600,32 L 1600,175 L 0,175 Z" fill="url(#dashSurface)"/>
+              <!-- Machined Upper Chamfer Bevel Strip -->
+              <path d="M 0,32 L 265,10 L 380,62 L 510,94 L 1090,94 L 1220,62 L 1335,10 L 1600,32" fill="none" stroke="url(#dashHoodRim)" stroke-width="2" opacity="0.72"/>
+              <path d="M 0,38 L 262,17 L 376,68 L 508,100 L 1092,100 L 1224,68 L 1338,17 L 1600,38" fill="none" class="canopy-rim-glow" stroke-width="1.1" opacity="0.65"/>
+              <!-- Subtle Angled Cooling Louvers on Left & Right Deck Shoulders -->
+              <g stroke="#1b2a40" stroke-width="1.5" opacity="0.8">
+                <line x1="395" y1="88" x2="438" y2="108"/>
+                <line x1="412" y1="88" x2="455" y2="108"/>
+                <line x1="429" y1="88" x2="472" y2="108"/>
+                <line x1="1205" y1="88" x2="1162" y2="108"/>
+                <line x1="1188" y1="88" x2="1145" y2="108"/>
+                <line x1="1171" y1="88" x2="1128" y2="108"/>
+              </g>
+            </svg>
+
+            <!-- LEFT ANGLED DIEGETIC MFD WING: 3D PROXIMITY RADAR & DRIVE CORE -->
+            <div class="mfd-bay mfd-left">
+              <div class="mfd-bezel">
+                <div class="mfd-header">
+                  <span class="mfd-dot"></span>
+                  <span class="mfd-title">NAV // 3D PROXIMITY SCANNER</span>
+                  <span class="mfd-tag" id="mfdLeftTag">IMPULSE</span>
+                </div>
+                <div class="mfd-screen">
+                  <canvas id="cockpitLeftMfd" width="248" height="106"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT ANGLED DIEGETIC MFD WING: 4-D LIGHTCONE & TARGET TELEMETRY -->
+            <div class="mfd-bay mfd-right">
+              <div class="mfd-bezel">
+                <div class="mfd-header">
+                  <span class="mfd-dot"></span>
+                  <span class="mfd-title">CHRONO // 4-D LIGHTCONE</span>
+                  <span class="mfd-tag" id="mfdRightTag">SYNC</span>
+                </div>
+                <div class="mfd-screen">
+                  <canvas id="cockpitRightMfd" width="248" height="106"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <!-- COMPACT STARSHIP PILOT BRIDGE CONTROL BAR (VISIBLE IN PILOT MODE) -->
+        <!-- INTEGRATED STARSHIP FLIGHT BRIDGE CONSOLE (SEATED CLEANLY IN CENTER GLARE-SHIELD DECK) -->
         <div class="cockpit-bar hidden" id="cockpitBar" role="group" aria-label="Starship flight controls">
-          <button class="cockpit-btn warp-btn" id="btnWarpToTarget" title="Engage Autopilot Hyperdrive directly to locked celestial target">⚡ WARP TO TARGET</button>
-          <button class="cockpit-btn active" id="btnToggleCanopy" title="Toggle Millennium Falcon-style radial canopy struts [K]">CANOPY ON</button>
-          <button class="cockpit-btn" id="btnPointerLock" title="Lock mouse cursor for FPS cockpit steering (Esc to release)">MOUSE LOOK</button>
-          <button class="cockpit-btn exit-btn" id="btnExitPilot" title="Return to Orbital Observatory view [P]">EXIT PILOT</button>
-          <span class="cockpit-hint">WASD Move · Q/E Roll · Space/C Up/Dn · Drag/Arrows Steer · Shift Hyperdrive · Scroll Throttle</span>
+          <div class="cockpit-console-row">
+            <button class="cockpit-btn warp-btn" id="btnWarpToTarget" title="Engage Autopilot Hyperdrive directly to locked celestial target [G]">⚡ WARP TO TARGET</button>
+            <button class="cockpit-btn active" id="btnToggleCanopy" title="Cycle Cockpit Viewport: FULL COCKPIT / HOLO VISOR / CLEAR GLASS [K]">COCKPIT: FULL</button>
+            <button class="cockpit-btn" id="btnPointerLock" title="Lock mouse cursor for FPS cockpit steering (Esc to release) [L]">MOUSE LOOK</button>
+            <button class="cockpit-btn exit-btn" id="btnExitPilot" title="Return to Orbital Observatory view [P]">EXIT BRIDGE</button>
+          </div>
+          <div class="cockpit-hint">WASD Thrust · Q/E Roll · Space/C Vert · Drag/Arrows Steer · Shift Hyperdrive · Scroll Throttle · K Cockpit</div>
         </div>
 
         <!-- Sliding Sidebar Edge Dock Handles -->
