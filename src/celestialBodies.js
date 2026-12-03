@@ -12,6 +12,11 @@
 //      luminance keying, radial feathering, and distance-adaptive LOD).
 
 import * as THREE from 'three';
+import {
+  MOON_ORBIT_SCENE_R,
+  auToSolarSceneRadius,
+  eqVecToThreeDir,
+} from './cosmology.js';
 
 // ============================================================================
 // SOLAR SYSTEM PHYSICAL & VISUAL SPECS (REAL AXIAL TILTS, OBLATENESS & MAPS)
@@ -19,7 +24,7 @@ import * as THREE from 'three';
 export const SOLAR_BODY_SPECS = {
   earth: {
     tex: '/textures/bodies/earth.jpg',
-    radius: 0.62,
+    radius: 0.46,
     tiltDeg: 23.44,
     spinRadPerSec: 0.12,
     oblate: 0.996,
@@ -30,7 +35,7 @@ export const SOLAR_BODY_SPECS = {
   },
   moon: {
     tex: '/textures/bodies/moon.jpg',
-    radius: 0.25,
+    radius: 0.18,
     tiltDeg: 6.68,
     spinRadPerSec: 0.03,
     oblate: 1.0,
@@ -40,7 +45,7 @@ export const SOLAR_BODY_SPECS = {
   },
   mercury: {
     tex: '/textures/bodies/mercury.jpg',
-    radius: 0.34,
+    radius: 0.24,
     tiltDeg: 0.03,
     spinRadPerSec: 0.04,
     oblate: 1.0,
@@ -50,7 +55,7 @@ export const SOLAR_BODY_SPECS = {
   },
   venus: {
     tex: '/textures/bodies/venus.jpg',
-    radius: 0.56,
+    radius: 0.42,
     tiltDeg: 177.36,
     spinRadPerSec: -0.04,
     oblate: 1.0,
@@ -61,7 +66,7 @@ export const SOLAR_BODY_SPECS = {
   },
   sun: {
     tex: '/textures/bodies/sun.jpg',
-    radius: 1.78,
+    radius: 1.65,
     tiltDeg: 7.25,
     spinRadPerSec: 0.045,
     oblate: 1.0,
@@ -71,7 +76,7 @@ export const SOLAR_BODY_SPECS = {
   },
   mars: {
     tex: '/textures/bodies/mars.jpg',
-    radius: 0.44,
+    radius: 0.34,
     tiltDeg: 25.19,
     spinRadPerSec: 0.11,
     oblate: 0.994,
@@ -82,7 +87,7 @@ export const SOLAR_BODY_SPECS = {
   },
   jupiter: {
     tex: '/textures/bodies/jupiter.jpg',
-    radius: 1.24,
+    radius: 1.15,
     tiltDeg: 3.13,
     spinRadPerSec: 0.24,
     oblate: 0.935,
@@ -96,7 +101,7 @@ export const SOLAR_BODY_SPECS = {
     ringTex: '/textures/bodies/saturn_ring.png',
     ringInner: 1.26,
     ringOuter: 2.38,
-    radius: 1.04,
+    radius: 0.96,
     tiltDeg: 26.73,
     spinRadPerSec: 0.21,
     oblate: 0.902,
@@ -110,7 +115,7 @@ export const SOLAR_BODY_SPECS = {
     ringInner: 1.48,
     ringOuter: 1.88,
     ringColor: '#9ee8f5',
-    radius: 0.72,
+    radius: 0.64,
     tiltDeg: 97.77,
     spinRadPerSec: -0.15,
     oblate: 0.977,
@@ -121,7 +126,7 @@ export const SOLAR_BODY_SPECS = {
   },
   neptune: {
     tex: '/textures/bodies/neptune.jpg',
-    radius: 0.70,
+    radius: 0.62,
     tiltDeg: 28.32,
     spinRadPerSec: 0.16,
     oblate: 0.983,
@@ -132,7 +137,7 @@ export const SOLAR_BODY_SPECS = {
   },
   pluto: {
     tex: '/textures/bodies/pluto.jpg',
-    radius: 0.27,
+    radius: 0.22,
     tiltDeg: 122.53,
     spinRadPerSec: 0.05,
     oblate: 1.0,
@@ -321,19 +326,21 @@ export class CelestialBodiesManager {
 
     // Dedicated scene containers
     this.solarGroup = new THREE.Group();
+    this.orbitLinesGroup = new THREE.Group();
     this.dsoPlateGroup = new THREE.Group();
-    this.rootGroup.add(this.solarGroup, this.dsoPlateGroup);
+    this.rootGroup.add(this.solarGroup, this.orbitLinesGroup, this.dsoPlateGroup);
 
-    // Real solar lighting illuminating all 3D NASA planetary globes!
-    this.sunPointLight = new THREE.PointLight(0xfff6e5, 6.2, 160, 0.25);
+    // Real solar lighting radiating outward from the Sun at the heliocentric center!
+    this.sunPointLight = new THREE.PointLight(0xfff6e5, 6.8, 180, 0.22);
     this.sunFillLight = new THREE.AmbientLight(0x3a4d70, 0.42); // Soft starlight/earthshine fill so night side reveals faint lunar/planetary relief
     this.solarGroup.add(this.sunPointLight, this.sunFillLight);
 
     this.solarMeshes = new Map(); // id -> { anchor, group, mesh, spin, spec, atmoMat }
+    this.orbitMaterials = []; // { id, mat, baseOpacity }
     this.dsoPlates = new Map(); // id -> { anchor, mesh, mat, cfg }
     this.manifest = null;
     this.onManifestLoaded = null;
-    this.sunWorldPos = new THREE.Vector3(17, 0, 0);
+    this.sunWorldPos = new THREE.Vector3(0, 0, 0);
     this._initialized = false;
   }
 
@@ -587,7 +594,74 @@ export class CelestialBodiesManager {
   }
 
   /**
-   * Re-bind enriched anchor references after coordinate frame / cosmology rebuilds.
+   * Build crisp 3-D heliocentric Keplerian orbital ellipses for all 9 planets around the Sun
+   * plus the Moon's inclined orbital ring around Earth, aligned to the active coordinate frame!
+   */
+  updateOrbits(ephemeris, coordFrame = 'galactic') {
+    while (this.orbitLinesGroup.children.length) {
+      const ch = this.orbitLinesGroup.children.pop();
+      ch.geometry?.dispose();
+      ch.material?.dispose();
+    }
+    this.orbitMaterials = [];
+    if (!ephemeris?.orbits) return;
+
+    // 1. Nine Keplerian planetary orbital ellipses around the Sun at (0, 0, 0)
+    for (const orb of ephemeris.orbits) {
+      const vecs = orb.pointsEqAU.map(([ex, ey, ez]) => {
+        const au = Math.hypot(ex, ey, ez);
+        const r = auToSolarSceneRadius(au);
+        const dir = eqVecToThreeDir(ex, ey, ez, coordFrame);
+        return new THREE.Vector3(dir[0] * r, dir[1] * r, dir[2] * r);
+      });
+      const geo = new THREE.BufferGeometry().setFromPoints(vecs);
+      const baseOpacity = orb.id === 'earth' ? 0.46 : orb.id === 'pluto' ? 0.24 : 0.30;
+      const mat = new THREE.LineBasicMaterial({
+        color: new THREE.Color(orb.color),
+        transparent: true,
+        opacity: baseOpacity,
+        depthWrite: false,
+      });
+      const line = new THREE.Line(geo, mat);
+      line.renderOrder = 4;
+      this.orbitLinesGroup.add(line);
+      this.orbitMaterials.push({ id: orb.id, mat, baseOpacity });
+    }
+
+    // 2. Inclined Lunar Orbital Ring centered on Earth's live 3-D heliocentric position!
+    const earthBody = ephemeris.bodies?.earth;
+    if (earthBody && ephemeris.moonOrbitUnitEq?.length) {
+      const eDir = eqVecToThreeDir(...earthBody.helioEqAU, coordFrame);
+      const eR = auToSolarSceneRadius(earthBody.helioAU);
+      const ex0 = eDir[0] * eR;
+      const ey0 = eDir[1] * eR;
+      const ez0 = eDir[2] * eR;
+
+      const moonPts = ephemeris.moonOrbitUnitEq.map(([mx, my, mz]) => {
+        const md = eqVecToThreeDir(mx, my, mz, coordFrame);
+        return new THREE.Vector3(
+          ex0 + md[0] * MOON_ORBIT_SCENE_R,
+          ey0 + md[1] * MOON_ORBIT_SCENE_R,
+          ez0 + md[2] * MOON_ORBIT_SCENE_R
+        );
+      });
+      const mGeo = new THREE.BufferGeometry().setFromPoints(moonPts);
+      const mBaseOp = 0.36;
+      const mMat = new THREE.LineBasicMaterial({
+        color: 0xcbd5e1,
+        transparent: true,
+        opacity: mBaseOp,
+        depthWrite: false,
+      });
+      const mLine = new THREE.Line(mGeo, mMat);
+      mLine.renderOrder = 4;
+      this.orbitLinesGroup.add(mLine);
+      this.orbitMaterials.push({ id: 'moon', mat: mMat, baseOpacity: mBaseOp });
+    }
+  }
+
+  /**
+   * Re-bind enriched anchor references after coordinate frame / cosmology / ephemeris rebuilds.
    */
   refreshAnchors(enrichedAnchors) {
     this._anchorMap = new Map(enrichedAnchors.map((a) => [a.id, a]));
@@ -607,7 +681,7 @@ export class CelestialBodiesManager {
   getCloseUpDistance(anchorId) {
     const body = this.solarMeshes.get(anchorId);
     if (body) {
-      return Math.max(1.85, body.spec.radius * (body.spec.ringOuter ? 6.6 : 5.1));
+      return Math.max(0.95, body.spec.radius * (body.spec.ringOuter ? 6.6 : 5.0));
     }
     const plate = this.dsoPlates.get(anchorId);
     if (plate) {
@@ -652,10 +726,12 @@ export class CelestialBodiesManager {
     const camPos = camera.position;
     const camDistOrigin = camPos.length();
 
-    // 1. Update 3D NASA Solar System Worlds (shown in 3D LOG mode!)
+    // 1. Update 3D NASA Solar System Worlds & Heliocentric Keplerian Orbits (shown in 3D LOG mode!)
     this.solarGroup.visible = isLog;
-    if (isLog) {
-      // Update Sun's live world position for real directional sunlight across all planets!
+    if (!isLog) {
+      this.orbitLinesGroup.visible = false;
+    } else {
+      // Update Sun's live world position for real directional sunlight across all planets & Moon!
       const sunEntry = this.solarMeshes.get('sun');
       if (sunEntry) {
         const sPos = this.getLive3DPos(sunEntry.anchor);
@@ -663,11 +739,25 @@ export class CelestialBodiesManager {
         this.sunPointLight.position.copy(sPos);
       }
 
+      // Fade Keplerian orbital ellipses gracefully as camera pulls out past Solar System to deep space!
+      const orbitFade = !layers.shells
+        ? 0
+        : camDistOrigin < 64
+          ? 1.0
+          : Math.max(0, Math.min(1, (112 - camDistOrigin) / (112 - 64)));
+      this.orbitLinesGroup.visible = orbitFade > 0.015;
+      if (this.orbitLinesGroup.visible) {
+        for (const item of this.orbitMaterials) {
+          const boost = item.id === selectedId ? 1.85 : 1.0;
+          item.mat.opacity = Math.min(0.88, item.baseOpacity * boost * orbitFade);
+        }
+      }
+
       // Gently shrink Solar System globes when zoomed way out to Milky Way / Cosmic Web
       // so they feel true-to-scale from deep space and bloom into heroic globes when inside!
-      const distScale = camDistOrigin < 48
+      const distScale = camDistOrigin < 62
         ? 1.0
-        : Math.max(0.18, Math.min(1.0, 48 / camDistOrigin));
+        : Math.max(0.18, Math.min(1.0, 62 / camDistOrigin));
 
       for (const [id, entry] of this.solarMeshes.entries()) {
         const pos = this.getLive3DPos(entry.anchor);

@@ -767,7 +767,7 @@ function handleResize() {
 // INTERACTIVE CLI (`LIGHTCONE://CMD >`) WITH AUTOCOMPLETE & HISTORY
 // ============================================================================
 const CLI_COMMANDS = [
-  'help', 'pilot', 'canopy', 'warp', 'fly', 'focus', 'mode', 'metric', 'frame', 'color', 'slice', 'z', 'age',
+  'help', 'pilot', 'canopy', 'warp', 'fly', 'focus', 'date', 'mode', 'metric', 'frame', 'color', 'slice', 'z', 'age',
   'spectra', 'lab', 'cinema', 'cosmo', 'cmb', 'theme', 'chart', 'reset', 'panels', 'clear',
 ];
 
@@ -784,7 +784,28 @@ function executeCommand(raw) {
   const argLower = arg.toLowerCase();
 
   if (cmd === 'help') {
-    appendLog('INFO', 'CMDS: pilot [on|off], canopy [on|off], warp <name>, fly <name>, mode <log|cone|web|sky>, metric <comoving|proper>, frame <gal|eq|sgal>, color <spectral|redshift|epoch>, slice <full|cone|shell>, z <num>, age <gyr>, spectra, cinema, cosmo <planck2018|shoes|eds|milne>, theme <cosmos|jwst|emerald|redshift>, reset.');
+    appendLog('INFO', 'CMDS: pilot [on|off], canopy [full|visor|off], warp <name>, fly <name>, date <YYYY-MM-DD|now>, mode <log|cone|web|sky>, metric <comoving|proper>, frame <gal|eq|sgal>, color <spectral|redshift|epoch>, slice <full|cone|shell>, z <num>, age <gyr>, spectra, cinema, cosmo <planck2018|shoes|eds|milne>, theme <cosmos|jwst|emerald|redshift>, reset.');
+    return;
+  }
+  if (cmd === 'date' || cmd === 'ephemeris') {
+    const targetDate = !arg || argLower === 'now' || argLower === 'today'
+      ? new Date()
+      : new Date(`${arg}${arg.includes('T') ? '' : 'T12:00:00Z'}`);
+    if (Number.isNaN(targetDate.getTime())) {
+      appendLog('WARN', 'USAGE: date YYYY-MM-DD (e.g., date 2020-12-21, date 1969-07-20, or date now).');
+      return;
+    }
+    const eph = engine.setEphemerisDate(targetDate);
+    renderCatalogList();
+    if (selectedTarget?.isAnchor) {
+      const updated = engine.enrichedAnchors.find((a) => a.id === selectedTarget.id);
+      if (updated) {
+        selectedTarget = updated;
+        updateDossier(updated);
+      }
+    }
+    sfx.morph();
+    appendLog('OK', `JPL KEPLERIAN EPHEMERIS UPDATED TO ${eph.isoDate} UT (MOON ${eph.bodies.moon.phaseName.toUpperCase()} ${eph.bodies.moon.illumPct}%).`);
     return;
   }
   if (cmd === 'pilot' || cmd === 'cockpit' || cmd === 'falcon') {
@@ -1301,7 +1322,11 @@ function init() {
   if (params.get('pilot') === '1') setPilotMode(true);
 
   appendLog('OK', 'LIGHTCONE 4-D OBSERVABLE UNIVERSE ENGINE ONLINE (PLANCK 2018 ΛCDM).');
-  appendLog('INFO', 'CLICK ✦ PILOT [P] TO FLY A 6-DOF STARSHIP THROUGH 13.8 Gyr OF SPACETIME WITH FALCON VIEWPORT CANOPY.');
+  if (engine.ephemeris) {
+    const m = engine.ephemeris.bodies.moon;
+    appendLog('OK', `LIVE JPL KEPLERIAN EPHEMERIS SYNCED (${engine.ephemeris.isoDate} UT · MOON ${m.phaseName.toUpperCase()} ${m.illumPct}%).`);
+  }
+  appendLog('INFO', 'CLICK ✦ PILOT [P] TO FLY A 6-DOF STARSHIP · TYPE "date YYYY-MM-DD" TO JUMP PLANETARY ORBITS.');
 
   loadEmpiricalArchives();
 }

@@ -10,10 +10,14 @@
 import * as THREE from 'three';
 import {
   LOG_SPAN_DECADES,
+  MOON_ORBIT_SCENE_R,
   MPC_TO_LY,
   SCENE_MAX_R,
+  SOLAR_BOUNDARY_R,
+  auToSolarSceneRadius,
   bvToRgb,
   eqToGalactic,
+  eqVecToThreeDir,
   galacticDegToThreeUnit,
   galacticToEq,
   galacticToSupergalactic,
@@ -25,6 +29,7 @@ import {
   formatLookbackYr,
   formatRedshift,
 } from './cosmology.js';
+import { computeSolarSystemEphemeris } from './ephemeris.js';
 import { getCosmicEra } from './data/cosmicHistory.js';
 import { generateSpiralArmPolylines } from './data/milkyWay.js';
 import { drawPilotAvionics, drawCockpitMfds, updateCanopyParallax } from './cockpitHud.js';
@@ -520,6 +525,9 @@ export class UniverseEngine {
       uWaveAccent: { value: new THREE.Color('#00e5ff') },
     };
 
+    this.ephemerisDate = new Date();
+    this.ephemeris = computeSolarSystemEphemeris(this.ephemerisDate);
+
     this._initThree();
     this._buildAnchorRecords();
     this._buildLogReferenceScene();
@@ -528,6 +536,7 @@ export class UniverseEngine {
     this._buildAnchorCloud();
     this.bodies = new CelestialBodiesManager(this.rootGroup, (obj) => this.getLive3DPosition(obj));
     this.bodies.initFromAnchors(this.enrichedAnchors);
+    this.bodies.updateOrbits(this.ephemeris, this.coordFrame);
     this._bindInteractions();
     this.resize();
     this.syncThemeColors();
@@ -622,15 +631,75 @@ export class UniverseEngine {
   }
 
   // --------------------------------------------------------------------------
-  // ENRICH CURATED ANCHORS
+  // ENRICH CURATED ANCHORS (WITH LIVE JPL KEPLERIAN SOLAR SYSTEM EPHEMERIS!)
   // --------------------------------------------------------------------------
   _buildAnchorRecords() {
+    const eph = this.ephemeris || computeSolarSystemEphemeris(this.ephemerisDate || new Date());
+    const earthEph = eph.bodies?.earth;
+    let earthPosLog = [0, 0, 0];
+    if (earthEph) {
+      const eDir = eqVecToThreeDir(...earthEph.helioEqAU, this.coordFrame);
+      const eR = auToSolarSceneRadius(earthEph.helioAU);
+      earthPosLog = [eDir[0] * eR, eDir[1] * eR, eDir[2] * eR];
+    }
+
     this.enrichedAnchors = this.anchors.map((a) => {
-      const p = this._computeAll4DPositions(a.ra, a.dec, a.distLy, a.z);
-      const gal = eqToGalactic(a.ra, a.dec);
+      const bodyEph = eph.bodies?.[a.id];
+      const liveRa = bodyEph ? bodyEph.ra : a.ra;
+      const liveDec = bodyEph ? bodyEph.dec : a.dec;
+      const liveDistLy = bodyEph ? bodyEph.geoDistLy : a.distLy;
+
+      const p = this._computeAll4DPositions(liveRa, liveDec, liveDistLy, a.z);
+
+      // In 3D LOG mode, place Solar System worlds on their true live heliocentric Keplerian orbits
+      // around the Sun at (0,0,0), with the Moon tightly orbiting Earth along its live Meeus vector!
+      if (bodyEph) {
+        if (a.id === 'sun') {
+          p.posLog = [0, 0, 0];
+        } else if (a.id === 'earth') {
+          p.posLog = [...earthPosLog];
+        } else if (a.id === 'moon') {
+          const mDir = eqVecToThreeDir(...bodyEph.geoEqAU, this.coordFrame);
+          p.posLog = [
+            earthPosLog[0] + mDir[0] * MOON_ORBIT_SCENE_R,
+            earthPosLog[1] + mDir[1] * MOON_ORBIT_SCENE_R,
+            earthPosLog[2] + mDir[2] * MOON_ORBIT_SCENE_R,
+          ];
+        } else {
+          const dir = eqVecToThreeDir(...bodyEph.helioEqAU, this.coordFrame);
+          const r = auToSolarSceneRadius(bodyEph.helioAU);
+          p.posLog = [dir[0] * r, dir[1] * r, dir[2] * r];
+        }
+      }
+
+      // Dynamically update live ephemeris note for Solar System bodies
+      let liveMetrics = a.metrics;
+      if (bodyEph && a.metrics) {
+        let liveNote = a.metrics.note;
+        if (a.id === 'moon') {
+          liveNote = `Live ${eph.isoDate} UT: ${Math.round(bodyEph.distKm).toLocaleString()} km (${bodyEph.lightSec.toFixed(2)} s) · ${bodyEph.phaseName} (${bodyEph.illumPct}% lit)`;
+        } else if (a.id === 'sun') {
+          liveNote = `Live ${eph.isoDate} UT: ${bodyEph.geoAU.toFixed(4)} AU (${(bodyEph.lightSec / 60).toFixed(2)} light-min) · Heliocentric Origin`;
+        } else if (a.id === 'earth') {
+          liveNote = `Live ${eph.isoDate} UT: ${bodyEph.helioAU.toFixed(4)} AU from Sun · Axial tilt 23.44° · Lightcone Apex (NOW)`;
+        } else {
+          const ltStr = bodyEph.lightSec >= 3600
+            ? `${(bodyEph.lightSec / 3600).toFixed(2)} light-hr`
+            : `${(bodyEph.lightSec / 60).toFixed(1)} light-min`;
+          liveNote = `Live ${eph.isoDate} UT: Earth range ${bodyEph.geoAU.toFixed(2)} AU (${ltStr}) · Sun ${bodyEph.helioAU.toFixed(2)} AU`;
+        }
+        liveMetrics = { ...a.metrics, note: liveNote };
+      }
+
+      const gal = eqToGalactic(liveRa, liveDec);
       const era = getCosmicEra(p.desc.lookbackGyr, p.desc.z);
       return {
         ...a,
+        ra: liveRa,
+        dec: liveDec,
+        distLy: liveDistLy,
+        metrics: liveMetrics,
+        ephemeris: bodyEph || null,
         ...p,
         galL: gal.l,
         galB: gal.b,
@@ -638,6 +707,17 @@ export class UniverseEngine {
         isAnchor: true,
       };
     });
+  }
+
+  /**
+   * Jump Solar System ephemeris to any Date (e.g., today, Apollo 11 1969-07-20, Great Conjunction 2020-12-21)!
+   */
+  setEphemerisDate(date = new Date()) {
+    this.ephemerisDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+    this.ephemeris = computeSolarSystemEphemeris(this.ephemerisDate);
+    this._rebuildAllPositions();
+    this.markActivity();
+    return this.ephemeris;
   }
 
   // --------------------------------------------------------------------------
@@ -998,10 +1078,10 @@ export class UniverseEngine {
     this._orientCmbMesh();
     this.logRefGroup.add(this.cmbMesh);
 
-    // 2. Nested Lookback-Time Isochrone Rings (Equatorial + Meridian geodesic circles)
+    // 2. Nested Lookback-Time Isochrone Rings (Equatorial + Meridian geodesic circles;
+    //    inner Solar System uses real tilted heliocentric Keplerian orbits instead!)
     this.isochroneGroup = new THREE.Group();
     const shellDefs = [
-      { ly: 1.58125e-5, label: '1 AU', opacity: 0.14 },
       { ly: 1, label: '1 ly', opacity: 0.12 },
       { ly: 1e3, label: '1 kly', opacity: 0.13 },
       { ly: 1e5, label: '100 kly', opacity: 0.18 },
@@ -1024,11 +1104,11 @@ export class UniverseEngine {
         this.isochroneGroup.add(merid1, merid2);
       }
     }
-    // Radial Galactic longitude spokes in XZ plane
+    // Radial Galactic longitude spokes starting cleanly outside the Solar System orrery (r >= 37)
     for (let deg = 0; deg < 360; deg += 45) {
       const rad = deg * DEG2RAD;
       const pts = [
-        new THREE.Vector3(Math.cos(rad) * 4, 0, -Math.sin(rad) * 4),
+        new THREE.Vector3(Math.cos(rad) * 37, 0, -Math.sin(rad) * 37),
         new THREE.Vector3(Math.cos(rad) * cmbR, 0, -Math.sin(rad) * cmbR),
       ];
       const geo = new THREE.BufferGeometry().setFromPoints(pts);
@@ -1468,6 +1548,7 @@ export class UniverseEngine {
     this._buildAnchorRecords();
     this._buildAnchorCloud();
     this.bodies?.refreshAnchors(this.enrichedAnchors);
+    this.bodies?.updateOrbits(this.ephemeris, this.coordFrame);
     for (const key of ['stars', 'dso', 'exoplanets', 'galaxies', 'quasars']) {
       if (this.catalogs[key]) this._rebuildCatalogCloud(key);
     }
@@ -2033,8 +2114,22 @@ export class UniverseEngine {
       const distLy = mpc * MPC_TO_LY;
       return this.cosmo.describePoint({ distLy });
     }
-    // 3D Log-Sphere: exact inverse of logarithmic radius!
+    // 3D Log-Sphere: exact inverse of hybrid Solar + Cosmic radial mapping!
     const r = Math.min(SCENE_MAX_R, pos.length());
+    if (r <= SOLAR_BOUNDARY_R) {
+      const earthAnchor = this.enrichedAnchors.find((a) => a.id === 'earth');
+      if (earthAnchor) {
+        const dEarth = pos.distanceTo(new THREE.Vector3(...earthAnchor.posLog));
+        if (dEarth < MOON_ORBIT_SCENE_R * 1.45) {
+          // Earth–Moon local zone: map tightly so hovering at Earth reads NOW and at Moon reads ~1.3s!
+          const distLy = (dEarth / MOON_ORBIT_SCENE_R) * 4.063e-8;
+          return this.cosmo.describePoint({ distLy });
+        }
+        // Interplanetary zone: true radial heliocentric/geocentric scale
+        const distLy = logRadiusToLy(Math.min(SOLAR_BOUNDARY_R, dEarth));
+        return this.cosmo.describePoint({ distLy });
+      }
+    }
     const distLy = logRadiusToLy(r);
     return this.cosmo.describePoint({ distLy });
   }
@@ -2122,7 +2217,18 @@ export class UniverseEngine {
     if (this.mode === 'log') {
       this.camTarget.target.set(0, 0, 0);
       this.camTarget.radius = bm.camRadius || 165;
-      this.camTarget.pitch = bm.pitch ?? 0.36;
+      if (bm.id === 'solar-system') {
+        // Aim from an oblique vantage above the real Ecliptic North Pole so the whole
+        // tilted heliocentric planetary system + Keplerian ellipses spread cleanly across view!
+        const eclNorth = eqVecToThreeDir(0, -Math.sin(23.439 * DEG2RAD), Math.cos(23.439 * DEG2RAD), this.coordFrame);
+        const vN = new THREE.Vector3(eclNorth[0], eclNorth[1], eclNorth[2]).normalize();
+        const yawN = Math.atan2(vN.x, vN.z);
+        const pitchN = Math.asin(Math.max(-0.95, Math.min(0.95, vN.y)));
+        this.camTarget.yaw = yawN + 0.38;
+        this.camTarget.pitch = Math.max(-1.25, Math.min(1.25, pitchN + 0.22));
+      } else {
+        this.camTarget.pitch = bm.pitch ?? 0.36;
+      }
     } else if (this.mode === 'cone') {
       const age = Math.max(1, this.cosmo.ageGyr);
       const y = CONE_HALF_H * (1 - 2 * Math.min(1, (bm.lookbackYr / 1e9) / age));
@@ -2161,7 +2267,7 @@ export class UniverseEngine {
       this.sky2D.zoom = Math.max(0.85, Math.min(14, this.sky2D.zoom / factor));
       return;
     }
-    this.camTarget.radius = Math.max(0.85, Math.min(340, this.camTarget.radius * factor));
+    this.camTarget.radius = Math.max(0.55, Math.min(340, this.camTarget.radius * factor));
   }
 
   triggerPing(obj) {
@@ -2609,9 +2715,9 @@ export class UniverseEngine {
       let scaleRelevance = 0;
       if (this.mode === 'log') {
         const objR = pos3.length();
-        if (camOriginR < 38) {
-          scaleRelevance = a.category === 'SOLAR' ? -200 : 120;
-        } else if (camOriginR < 98) {
+        if (camOriginR < 68) {
+          scaleRelevance = a.category === 'SOLAR' ? -320 : 420;
+        } else if (camOriginR < 110) {
           scaleRelevance = (a.category === 'STAR' || a.category === 'DSO') ? -80 : a.category === 'SOLAR' ? 90 : 0;
         } else {
           scaleRelevance = (a.category === 'GALAXY' || a.category === 'WEB' || a.category === 'QUASAR' || a.category === 'JWST' || a.category === 'CMB')
@@ -2624,7 +2730,7 @@ export class UniverseEngine {
       let screenR = 0;
       const bodySpec = this.mode === 'log' ? SOLAR_BODY_SPECS[a.id] : null;
       if (bodySpec) {
-        const distScale = camOriginR < 48 ? 1.0 : Math.max(0.18, Math.min(1.0, 48 / camOriginR));
+        const distScale = camOriginR < 62 ? 1.0 : Math.max(0.18, Math.min(1.0, 62 / camOriginR));
         const boost = a === this.selectedObject ? 1.16 : 1.0;
         const worldR = bodySpec.radius * distScale * boost;
         const focalPx = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5)));
@@ -2694,6 +2800,11 @@ export class UniverseEngine {
         continue;
       }
 
+      // When zoomed inside the Solar System orrery, suppress distant extragalactic clutter labels over the orbits!
+      if (this.mode === 'log' && camOriginR < 68 && !isSel && !isHov && a.category !== 'SOLAR' && a.category !== 'STAR') {
+        continue;
+      }
+
       const wantLabel = isSel || isHov || (this.layers.labels && inSlice && placedLabels < maxLabels);
       if (wantLabel) {
         const label = a.name.toUpperCase();
@@ -2739,7 +2850,7 @@ export class UniverseEngine {
         let reticleR = 13;
         if (this.mode === 'log' && SOLAR_BODY_SPECS[this.selectedObject.id]) {
           const spec = SOLAR_BODY_SPECS[this.selectedObject.id];
-          const distScale = camOriginR < 48 ? 1.0 : Math.max(0.18, Math.min(1.0, 48 / camOriginR));
+          const distScale = camOriginR < 62 ? 1.0 : Math.max(0.18, Math.min(1.0, 62 / camOriginR));
           const worldR = spec.radius * distScale * 1.16 * (spec.ringOuter ? 1.42 : 1.12);
           const focalPx = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5)));
           const apparentR = (worldR * focalPx) / Math.max(0.35, camPos.distanceTo(pos3));
@@ -2764,7 +2875,6 @@ export class UniverseEngine {
 
   _drawLogShellLabels(ctx, theme) {
     const shells = [
-      { ly: 1.58125e-5, txt: '1 AU · SOLAR SYSTEM' },
       { ly: 1, txt: '1 ly · OORT' },
       { ly: 1e3, txt: '1 kly · ORION' },
       { ly: 1e5, txt: '100 kly · MILKY WAY' },

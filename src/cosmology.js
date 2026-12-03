@@ -60,32 +60,68 @@ export const COSMOLOGY_PRESETS = {
   },
 };
 
-// Logarithmic radial mapping constants for 3D LOG-SPHERE mode:
-// Maps physical/comoving distance d_ly across 18.7 orders of magnitude:
-//   10^-8 ly (~95,000 km, Earth-Moon space)  -> r_scene = 0.0
-//   4.65e10 ly (Observable Particle Horizon) -> r_scene = 100.0
-export const LOG_MIN_LY = -8.0; // 10^-8 ly (~95,000 km)
+// Hybrid Heliocentric-Solar + Logarithmic Cosmic radial mapping for 3D LOG-SPHERE:
+//   - Inner Solar System (0 .. 52 AU): smooth power-law r = 8.4 * (AU^0.365) -> [0 .. 35.51]
+//     gives natural heliocentric orbital spacing (Mercury 6.0, Earth 8.4, Mars 9.8,
+//     Jupiter 15.3, Saturn 19.1, Uranus 24.7, Neptune 29.1, Pluto 28.9–34.8) while
+//     keeping Earth–Moon compact (1.45 scene units)!
+//   - Interstellar -> Observable Horizon (52 AU .. 46.8 Gly): smooth log10 -> [35.51 .. 100.0]
+export const LOG_MIN_LY = -8.0; // Legacy reference floor (10^-8 ly)
 export const LOG_MAX_LY = 10.67; // ~4.677e10 ly (~46.8 Gly)
 export const LOG_SPAN_DECADES = LOG_MAX_LY - LOG_MIN_LY;
 export const SCENE_MAX_R = 100.0;
 
+export const SOLAR_BOUNDARY_AU = 52.0; // Covers 100% of Pluto's eccentric orbit (aphelion 49.3 AU)
+export const SOLAR_BOUNDARY_LY = SOLAR_BOUNDARY_AU * AU_TO_LY;
+export const SOLAR_LOG_BOUNDARY = Math.log10(SOLAR_BOUNDARY_LY); // ~ -3.085
+export const SOLAR_SCALE = 8.4;
+export const SOLAR_POWER = 0.365;
+export const SOLAR_BOUNDARY_R = SOLAR_SCALE * Math.pow(SOLAR_BOUNDARY_AU, SOLAR_POWER); // ~ 35.512
+export const COSMIC_LOG_SPAN = LOG_MAX_LY - SOLAR_LOG_BOUNDARY; // ~ 13.755 decades
+export const MOON_ORBIT_SCENE_R = 1.45; // Crisp tight lunar orbit around Earth
+
+/**
+ * Convert heliocentric distance (AU) directly to 3D Log-Sphere scene radius.
+ * Matches lyToLogRadius(au * AU_TO_LY) continuously across the 52 AU boundary.
+ */
+export function auToSolarSceneRadius(au) {
+  if (!Number.isFinite(au) || au <= 0) return 0;
+  if (au <= SOLAR_BOUNDARY_AU) {
+    return SOLAR_SCALE * Math.pow(au, SOLAR_POWER);
+  }
+  return lyToLogRadius(au * AU_TO_LY);
+}
+
 /**
  * Convert comoving distance (light-years) to 3D Log-Sphere scene radius [0..100].
- * Smooth, strictly monotonic, invertible across 18.7 orders of magnitude.
+ * Smooth, strictly monotonic, continuous & invertible from 0 AU to 46.8 Gly.
  */
 export function lyToLogRadius(distLy) {
   if (!Number.isFinite(distLy) || distLy <= 0) return 0;
-  const logD = Math.log10(Math.max(1e-8, distLy));
-  const t = (logD - LOG_MIN_LY) / LOG_SPAN_DECADES;
-  return Math.max(0.0, Math.min(SCENE_MAX_R + 2, t * SCENE_MAX_R));
+  if (distLy <= SOLAR_BOUNDARY_LY) {
+    const au = distLy / AU_TO_LY;
+    return SOLAR_SCALE * Math.pow(au, SOLAR_POWER);
+  }
+  const logD = Math.log10(distLy);
+  const t = (logD - SOLAR_LOG_BOUNDARY) / COSMIC_LOG_SPAN;
+  return Math.max(
+    SOLAR_BOUNDARY_R,
+    Math.min(SCENE_MAX_R + 2, SOLAR_BOUNDARY_R + t * (SCENE_MAX_R - SOLAR_BOUNDARY_R))
+  );
 }
 
 /**
  * Inverse of lyToLogRadius: 3D Log-Sphere scene radius -> distance in light-years.
  */
 export function logRadiusToLy(r) {
-  const t = Math.max(0, Math.min(1.05, r / SCENE_MAX_R));
-  const logD = LOG_MIN_LY + t * LOG_SPAN_DECADES;
+  if (!Number.isFinite(r) || r <= 0) return 0;
+  if (r <= SOLAR_BOUNDARY_R) {
+    const au = Math.pow(r / SOLAR_SCALE, 1 / SOLAR_POWER);
+    return au * AU_TO_LY;
+  }
+  const clamped = Math.min(SCENE_MAX_R * 1.05, r);
+  const t = (clamped - SOLAR_BOUNDARY_R) / (SCENE_MAX_R - SOLAR_BOUNDARY_R);
+  const logD = SOLAR_LOG_BOUNDARY + t * COSMIC_LOG_SPAN;
   return Math.pow(10, logD);
 }
 
@@ -173,6 +209,29 @@ export function galacticToSupergalactic(gx, gy, gz) {
   if (sgl < 0) sgl += 360;
   const sgb = Math.asin(Math.max(-1, Math.min(1, sz))) * RAD2DEG;
   return { sgl, sgb, x: sx, y: sy, z: sz };
+}
+
+/**
+ * Convert an Equatorial ICRS J2000 Cartesian vector [ex, ey, ez] into a Three.js
+ * Y-up unit direction vector in the active coordinate frame ('galactic' | 'equatorial' | 'supergalactic').
+ */
+export function eqVecToThreeDir(ex, ey, ez, frame = 'galactic') {
+  const len = Math.hypot(ex, ey, ez);
+  if (len < 1e-12) return [1, 0, 0];
+  const ux = ex / len;
+  const uy = ey / len;
+  const uz = ez / len;
+  if (frame === 'equatorial') {
+    return [ux, uz, -uy];
+  }
+  const gx = EQ_TO_GAL[0][0] * ux + EQ_TO_GAL[0][1] * uy + EQ_TO_GAL[0][2] * uz;
+  const gy = EQ_TO_GAL[1][0] * ux + EQ_TO_GAL[1][1] * uy + EQ_TO_GAL[1][2] * uz;
+  const gz = EQ_TO_GAL[2][0] * ux + EQ_TO_GAL[2][1] * uy + EQ_TO_GAL[2][2] * uz;
+  if (frame === 'supergalactic') {
+    const sg = galacticToSupergalactic(gx, gy, gz);
+    return [sg.x, sg.z, -sg.y];
+  }
+  return [gx, gz, -gy];
 }
 
 /**
